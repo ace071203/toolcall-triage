@@ -1,0 +1,59 @@
+import { request } from 'node:http'
+import type { Plan } from './profiles.ts'
+import { observe, type Observation } from './signals.ts'
+import { examine } from './wire.ts'
+
+// The transport never reads auth, follows redirects, resolves a host name or
+// uses a HTTP proxy from the environment. Only the fixed test payload is sent.
+export function localPort(url: string): number {
+  const match = /^http:\/\/127\.0\.0\.1:([1-9][0-9]{0,4})\/v1\/?$/.exec(url)
+  if (!match || +match[1] > 65535) throw new Error('endpoint')
+  return +match[1]
+}
+export const maxBytes = 1_048_576
+export function probe(p: Plan, port: number, timeout = 15_000): Promise<Observation> {
+  return new Promise((resolve, reject) => {
+    const json = JSON.stringify(p.payload)
+    let settled = false
+    const req = request({
+      hostname: '127.0.0.1', port, path: p.path, method: 'POST', agent: false,
+      headers: {
+        'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(json),
+        Accept: p.stream ? 'text/event-stream' : 'application/json', 'Accept-Encoding': 'identity'
+      }
+    })
+    const timer = setTimeout(() => finish(observe(0, 'TIMEOUT')), timeout)
+    function finish(row: Observation) {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve(row)
+      req.destroy()
+    }
+    req.on('error', () => finish(observe(0, 'CONNECT')))
+    req.on('upgrade', (_response, socket) => { socket.destroy(); finish(observe(0, 'CONNECT')) })
+    req.on('response', res => {
+      const chunks: Buffer[] = []
+      let bytes = 0
+      res.on('error', () => finish(observe(0, 'CONNECT')))
+      res.on('aborted', () => finish(observe(0, 'CONNECT')))
+      const status = res.statusCode ?? 0
+      if (status < 100 || status > 599) return finish(observe(0, 'CONNECT'))
+      if (status !== 200) return finish(observe(status, 'HTTP'))
+      res.on('data', (buf: Buffer) => {
+        bytes += buf.length
+        if (bytes > maxBytes) return finish(observe(0, 'SIZE'))
+        chunks.push(buf)
+      })
+      res.on('end', () => {
+        if (settled) return
+        let body: string
+        try { body = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)) }
+        catch { return finish(observe(200, 'FORMAT')) }
+        try { finish(examine(p, {status, mime: res.headers['content-type'] ?? '', body})) }
+        catch (err) { clearTimeout(timer); settled = true; reject(err) }
+      })
+    })
+    req.end(json)
+  })
+}

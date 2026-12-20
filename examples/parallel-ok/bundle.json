@@ -1,0 +1,23 @@
+{
+  "schema": "tct/1",
+  "source": "parallel-ok",
+  "agent": "chat",
+  "rows": [
+    {
+      "http": 200,
+      "code": "OK"
+    },
+    {
+      "http": 200,
+      "code": "OK"
+    },
+    {
+      "http": 200,
+      "code": "OK"
+    },
+    {
+      "http": 200,
+      "code": "OK"
+    }
+  ]
+}

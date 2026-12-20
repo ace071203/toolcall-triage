@@ -1,0 +1,96 @@
+# Tool Call Triage
+
+Compare a simple local tool call with a harder one. Inspect four observations and get a small report that you can review before filing an issue.
+
+**Development preview** · Node.js 24.12+ · No installation, API key, GPU or cloud service required for examples and tests.
+
+The [original Korean handoff](CODEX_START.md) describes the T01 request. See [TASKS.md](TASKS.md) for current progress.
+
+## Try a known failure
+
+```sh
+npm run demo
+```
+
+The sample uses one flat function and then wraps it in a namespace. The simulated server returns the combined name `lab.echo_color` instead of preserving two fields. A client expecting the pair would miss the tool.
+
+| Probe | JSON | Stream |
+|---|---|---|
+| Plain function | OK | OK |
+| Namespaced function | FLAT_NAME | FLAT_NAME |
+
+The displayed `FAIL` is deliberate. The demo exits successfully because it rendered the example. See the [issue draft](examples/namespace-flat/issue.md) and [evidence](examples/namespace-flat/bundle.json).
+
+## Inspect the other outcomes
+
+```sh
+node src/cli.ts demo parallel-ok
+node src/cli.ts demo markup-only
+node src/cli.ts demo index-conflict --out my-first-report
+node src/cli.ts report my-first-report/bundle.json
+node src/cli.ts replay examples/parallel-ok/bundle.json
+node src/cli.ts --help
+```
+
+Choose a new directory for each saved report. `report` writes a Markdown draft to stdout. `replay` recomputes the decision from the saved observations without contacting a server. The original HTTP traffic is intentionally absent. Use `--json` with `doctor`, `demo` or `replay` for the evidence alone.
+
+## Try a local endpoint
+
+This optional example assumes a running local endpoint on port 11434. Replace `YOUR_LOCAL_MODEL` with an installed model that supports tools. Pick a model served locally. A gateway may forward requests and incur charges.
+
+```sh
+node src/cli.ts doctor --agent codex --base-url http://127.0.0.1:11434/v1 --model YOUR_LOCAL_MODEL --out local-run-01
+```
+
+| Profile | What changes in the second pair |
+|---|---|
+| `codex` | A function is wrapped in a namespace on the Responses route |
+| `opencode` | A Chat Completions request asks for a sentence before the call |
+| `chat` | A Chat Completions request asks for two distinct colors in one turn |
+
+These are synthetic experiments inspired by agent integration problems. No agent is started. Each comparison makes four sequential requests with 15-second deadlines. It sends a fixed prompt, one inert function declaration and your model identifier. It never executes any returned tool. Only explicit IPv4 loopback addresses in the documented form are accepted.
+
+## Check whether a failure repeats
+
+```sh
+node src/cli.ts doctor --agent codex --base-url http://127.0.0.1:11434/v1 --model YOUR_LOCAL_MODEL --runs 3 --out three-runs
+node src/cli.ts replay three-runs/bundle.json
+node src/cli.ts report three-runs/bundle.json
+```
+
+Only `doctor` accepts `--runs`. Omit it or use `--runs 1` for the original `tct/1` output. With 2–5 runs, the same comparison repeats sequentially, including blocked runs, with no retries. Five runs mean 20 requests and can take about five minutes.
+
+The `tct/series-1` bundle preserves all four observations per run. Markdown shows each outcome as a fraction of all runs and lists HTTP status and signal frequencies for each request slot. For example, `PASS 1/2 · FAIL 1/2 · REVIEW 0/2 · BLOCKED 0/2` means the failure occurred in one of two runs. The verdict is `INTERMITTENT`; the observations alone do not explain why.
+
+## Interpret results
+
+| Exit | Verdict for doctor or replay | Next step |
+|---|---|---|
+| 0 | PASS | Keep this run as a baseline |
+| 1 | FAIL | Look at the first differing slot and the observed contract |
+| 1 | REPEATABLE | Every run failed with the same HTTP status and signal in each corresponding slot |
+| 2 | BLOCKED or invalid input | Check local routing, model, deadline or file format |
+| 3 | INTERMITTENT | At least one run failed, but not all runs failed identically |
+| 3 | REVIEW | Repeat under the same conditions before inferring a cause |
+
+For a series, PASS and BLOCKED require unanimous results. All other combinations without a FAIL produce REVIEW.
+
+The two requests in a pair are independent model generations. A mismatch is evidence about observed behavior. It cannot identify the component responsible without more information. The experimental profiles are narrower than full clients. No live model or installed agent has been certified.
+
+## Develop
+
+```sh
+node --version
+npm test
+```
+
+The suite uses in-memory examples and temporary loopback servers on ephemeral ports. The Node runtime strips erasable TypeScript syntax. Runtime tests and static type checks are separate. This preview needs no dependency install and is marked private.
+
+- [Behavior and file format](SPEC.md)
+- [Architecture and limitations](ARCHITECTURE.md)
+- [Contributor instructions](AGENTS.md)
+- [Tasks and acceptance criteria](TASKS.md) · [Roadmap](ROADMAP.md)
+- [Changelog](CHANGELOG.md) · Private development only; hosted checks are manual.
+- [Research review in Korean](docs/DECISIONS.ko.md)
+- [Baseline verification](docs/VERIFICATION.md)
+- [Apache 2.0 license text](LICENSE) · Release name and distribution are pending owner review.

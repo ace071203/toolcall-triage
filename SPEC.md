@@ -1,0 +1,91 @@
+# Tool Call Triage · behavior contract
+
+**Version 0.1.0-dev.1** · Local experiment · Public evidence formats `tct/1` and `tct/series-1`
+
+A developer can answer one question in each run. Does an endpoint that handles a simple function also handle one more demanding request shape? The result is a comparison with a suggested place to look. Assigning blame to a library requires separate evidence.
+
+## Current commands
+
+Run `node src/cli.ts` followed by one of these forms.
+
+| Form | Input and effect |
+|---|---|
+| `demo CASE [--json] [--out NEW_DIR]` | Generate an in-memory example and run the real validators. No HTTP. |
+| `doctor --agent PROFILE --base-url URL --model MODEL [--runs N] [--json] [--out NEW_DIR]` | Run 1–5 comparisons of four ordered POST requests on one explicit local service. |
+| `replay FILE [--json]` | Validate an existing bundle and recompute its verdict. No HTTP or raw stream reconstruction. |
+| `report FILE` | Render an English Markdown issue draft to stdout. No posting. |
+| `--help` | List available examples and profiles. No arguments also prints help. |
+
+Only `http://127.0.0.1:PORT/v1` with optional trailing slash is accepted. PORT is a decimal 1–65535 without leading zeros. MODEL is a 1–160 character local identifier beginning with an ASCII alphanumeric character. Subsequent characters may also include `_+.:/-`. No credentials or automatic discovery. A local service may itself forward data. Use a local model on an endpoint you control.
+
+A new `--out` directory receives `bundle.json` and `issue.md`. Its parent must exist. Existing folders are refused. The normal console output is Markdown. `--json` writes the evidence document by itself.
+
+## Profiles and controls
+
+Each run uses one model and two input shapes. Slot order is fixed. Compare control JSON, control SSE, variant JSON, variant SSE. Only `stream` changes within a pair. The request content is a fresh synthetic task with `tool_choice=required`. The declared `echo_color` function has no handler. The control requests one call with `{"color":"blue"}`.
+
+| Profile | Transport | Single variation | Expected |
+|---|---|---|---|
+| `codex` | POST `/v1/responses`, `store=false` | Wrap the function in namespace `lab` | The returned item retains separate `namespace` and `name` fields |
+| `opencode` | POST `/v1/chat/completions` | Ask for one explanatory sentence before calling | One structured call with the same argument |
+| `chat` | POST `/v1/chat/completions` | Ask for two calls in one turn | Blue and green, different call IDs, either order |
+
+These labels name experiments. They do not establish that a specific client release emits exactly these bodies. No installed agent is launched.
+
+## Observation policy
+
+- Maximum response body per request is 1 MiB. Deadline is 15 s from request creation. Requests are sequential with no retry or redirect. Four cold starts can take about a minute.
+- HTTP 200 and the selected JSON or SSE media type are required. The client decodes UTF-8 strictly after bounded buffering. An SSE frame needs a blank line. Comments are ignored and consecutive data lines are joined. Chunk boundaries do not affect the split.
+- Chat expects one choice at index zero. Assemble tool fragments by index, concatenate argument text and check IDs. The required terminal marker is `[DONE]` after a finish reason. Ignore an empty usage-only tail.
+- Responses compares added items, argument deltas, argument completion, item completion and the final summary. Validate `output_index` and `item_id`. The selected strict subset requires `response.completed` and accepts a single optional trailing `[DONE]`.
+- Use the first decisive observation per slot. An object in place of a serialized argument string is `ARG_TYPE`. Broken JSON or a non-object is `ARG_JSON`. Wrong values or duplicate color keys cannot pass. Never assume that text markers are executable.
+- Signal IDs, observed boundaries and display text live in [src/signals.ts](src/signals.ts). No autocorrection, tool dispatch, prompt capture, client installation scan or issue submission.
+
+## Evidence contract
+
+A minimal example with a rejected variant follows. The four rows have positional meaning. Their ordinals are part of v1.
+
+```json
+{
+  "schema": "tct/1",
+  "source": "local",
+  "agent": "codex",
+  "rows": [
+    {"http": 200, "code": "OK"},
+    {"http": 200, "code": "OK"},
+    {"http": 400, "code": "HTTP"},
+    {"http": 400, "code": "HTTP"}
+  ]
+}
+```
+
+Keys are closed at both levels. Source is `local` or an example name matching its declared profile. Status 0 is reserved for local transport limits. The HTTP signal carries an integer status in 100–599 other than 200. All other signals require 200. Reject bundles over 8192 bytes, nonregular files, unknown versions and unexpected values. A bundle is an observation summary and may be hand-authored. It cannot prove origin.
+
+### Single-run verdict precedence for doctor and replay
+
+| Order | Rule | Result | Exit |
+|---|---|---|---:|
+| 1 | Four OK signals | PASS | 0 |
+| 2 | No HTTP 200 response | BLOCKED | 2 |
+| 3 | At least one protocol, stream or profile violation, or both controls pass and a variant returns HTTP 400/422 | FAIL | 1 |
+| 4 | Remaining ambiguous observations, including content-only output or partial timeouts | REVIEW | 3 |
+
+Invalid input and file errors exit 2 with a fixed message. Successful `demo` and `report` commands exit 0 even for a sample that illustrates failure. The demo is successful when it renders that scenario. Differences are based on signal and HTTP status, not a byte-for-byte comparison.
+
+## Repeated comparisons · T01 · implemented
+
+Only `doctor` accepts `--runs N`, at most once. N must be one ASCII digit from 1 through 5. Default and explicit 1 preserve single-run behavior byte for byte. Reject invalid values before opening a connection. For N greater than one, perform N sequential groups in the same order with the same model and port. Include blocked groups. Do not retry. Bound total attempts to 4N.
+
+For N > 1, `--json` and `bundle.json` use the closed wrapper `{"schema":"tct/series-1","runs":[...]}`. Each element is a full validated `tct/1` bundle with source `local`. Require 2–5 groups in execution order and one profile. No nested series, free text, derived summaries or endpoints. The 8192-byte limit applies to the entire file.
+
+Doctor, replay and report compute the summary from the validated groups. Markdown shows PASS, FAIL, REVIEW and BLOCKED counts divided by N and a histogram of (HTTP status, signal) pairs per slot, including status 0 for transport limits. The first matching rule determines the verdict. Exit codes below apply to doctor and replay; a successfully rendered report exits 0.
+
+| Rule in order | Verdict | Exit |
+|---|---|---:|
+| All groups blocked | BLOCKED | 2 |
+| All groups pass | PASS | 0 |
+| Every group fails with exactly the same ordered four (status, code) pairs | REPEATABLE | 1 |
+| At least one group fails and the preceding rules did not match | INTERMITTENT | 3 |
+| All other mixtures | REVIEW | 3 |
+
+A mixed outcome cannot prove sampling variance. The issue draft includes the counts and the rerun command with `--runs N`. Demo remains a single-run teaching tool.

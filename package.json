@@ -1,0 +1,13 @@
+{
+  "name": "toolcall-triage",
+  "version": "0.1.0-dev.1",
+  "private": true,
+  "type": "module",
+  "description": "Compare local tool-call responses with controlled requests and produce a minimal evidence report.",
+  "engines": { "node": ">=24.12" },
+  "scripts": {
+    "test": "node --test tests/*.test.ts",
+    "demo": "node src/cli.ts demo namespace-flat",
+    "triage": "node src/cli.ts"
+  }
+}

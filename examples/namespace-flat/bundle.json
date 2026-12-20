@@ -1,0 +1,23 @@
+{
+  "schema": "tct/1",
+  "source": "namespace-flat",
+  "agent": "codex",
+  "rows": [
+    {
+      "http": 200,
+      "code": "OK"
+    },
+    {
+      "http": 200,
+      "code": "OK"
+    },
+    {
+      "http": 200,
+      "code": "FLAT_NAME"
+    },
+    {
+      "http": 200,
+      "code": "FLAT_NAME"
+    }
+  ]
+}
