@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### T05 — Regression draft
+
+- Added a two-event index collision test with a passing control. Linked existing reports and contribution guidance instead of filing a duplicate issue.
+
 ### T04 — Local readiness
 
 - Added independent loopback checks for control failures on the explanation and namespace routes. Documented the local procedure. A live comparison is pending a suitable installed local model.
