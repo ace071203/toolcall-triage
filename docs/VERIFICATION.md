@@ -27,12 +27,16 @@ A synthetic failure shown by the demo is expected. The CLI tests launch temporar
 
 ## T02–T06 · private development review
 
-The earlier counts describe historical baselines. On Windows with Node 24.19.0, the current core suite covers 54 cases. Development checks are separate: TypeScript 5.9.3 in strict no-emit mode, four offline SDK/profile checks and a temporary compiled offline install. The CLI and core tests do not import the SDK. The hosted workflow is manual and was not run.
+The earlier counts describe historical baselines. The core suite at T06 covered 54 cases. Development checks are separate: TypeScript 5.9.3 in strict no-emit mode, four offline SDK/profile checks and a temporary compiled offline install. The CLI and core tests do not import the SDK. The hosted workflow is manual and was not run.
 
 - [Source review and synthetic SDK comparison](CODEX-COMPARISON.md): the tested component is an SSE decoder, not a full agent.
 - [Local Ollama procedure](LOCAL-CHECK.md): the owner deferred a live run without downloading a model. No model output was used.
 - [Index collision draft](INDEX-COLLISION-DRAFT.md): focused consumer test only, no upstream posting.
 - [llama.cpp user report](https://github.com/ggml-org/llama.cpp/issues/27966): selected because it describes two streamed identities under parallel calling. The [server option](https://github.com/ggml-org/llama.cpp/blob/07fd344e190e8ff149f62648f70cabeefe08a1c7/tools/server/README.md#L1524) and [request parser](https://github.com/ggml-org/llama.cpp/blob/07fd344e190e8ff149f62648f70cabeefe08a1c7/tools/server/server-common.cpp#L1648-L1652) support an explicit flag. Only synthetic and disposable HTTP tests were run, not llama-server.
+
+### HTTP regression checks
+
+On Windows with Node 24.19.0 the expanded core suite covers 64 cases. The [transport suite](../tests/transport.test.ts) uses a shared [disposable loopback server](../tests/loopback.ts). Before the fix, a valid body with duplicate media types or an unsupported content encoding could pass. Wrong media types could also yield TIMEOUT if the body stalled. All three now yield FORMAT for HTTP 200. The CLI regression checks that the saved draft and offline replay retain the diagnosis without copying synthetic secret or path markers.
 
 ### Package review
 

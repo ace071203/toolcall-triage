@@ -86,6 +86,8 @@ The `tct/series-1` bundle preserves all four observations per run. Markdown show
 
 For a series, PASS and BLOCKED require unanimous results. All other combinations without a FAIL produce REVIEW.
 
+If HTTP 200 yields `FORMAT`, check the response headers as well as the body. Each probe expects one matching `Content-Type` and an uncompressed response. A duplicate media type or unsupported content encoding is rejected even when the body looks valid.
+
 The two requests in a pair are independent model generations. A mismatch is evidence about observed behavior. It cannot identify the component responsible without more information. The experimental profiles are narrower than full clients. No live model or installed agent has been certified.
 
 ## Develop
@@ -95,7 +97,9 @@ node --version
 npm test
 ```
 
-The suite uses in-memory examples and temporary loopback servers on ephemeral ports. The Node runtime strips erasable TypeScript syntax. The CLI, demo and core tests require no dependency install. For development checks only:
+The suite uses in-memory examples and temporary loopback servers on ephemeral ports. Run `node --test tests/transport.test.ts` for just the HTTP boundary checks. No model or server installation is required. [Live Ollama verification is deferred](docs/LOCAL-CHECK.md); mock results are not a compatibility claim.
+
+The Node runtime strips erasable TypeScript syntax. The CLI, demo and core tests require no dependency install. For development checks only:
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund

@@ -1,6 +1,5 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { createServer, type RequestListener } from 'node:http'
 import { once } from 'node:events'
 import { spawn } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -10,7 +9,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { example, scenarios } from '../src/scenarios.ts'
 import { plan, slots } from '../src/profiles.ts'
-import { probe, maxBytes } from '../src/transport.ts'
+import { listen } from './loopback.ts'
 
 const secret = 'SECRET_SENTINEL_8491'
 const cliPath = fileURLToPath(new URL('../src/cli.ts',import.meta.url))
@@ -28,20 +27,6 @@ function folder(t:TestContext) {
   const dir = mkdtempSync(join(tmpdir(),'triage-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   return dir
-}
-async function listen(t: TestContext, handler: RequestListener) {
-  const server = createServer(handler)
-  server.listen(0,'127.0.0.1')
-  await once(server,'listening')
-  t.after(async () => {
-    const closed = once(server,'close')
-    server.close()
-    server.closeAllConnections()
-    await closed
-  })
-  const addr = server.address()
-  assert(addr && typeof addr !== 'string')
-  return addr.port
 }
 for (const [scenario,status] of [['namespace-flat',1],['parallel-ok',0],['markup-only',3],['llama-reused-id',1]] as const) {
   test('loopback, privacy, issue and offline replay / ' + scenario, async t => {
@@ -82,31 +67,56 @@ for (const [scenario,status] of [['namespace-flat',1],['parallel-ok',0],['markup
     assert.doesNotMatch(run.out+run.err+draft+replay.err+report.err,/SECRET_SENTINEL|sensitive|\/home\/user|127\.0\.0\.1:\d|echo_color/)
   })
 }
-test('reject redirects and avoid reflecting error responses', async t=>{
+test('ambiguous HTTP 200 headers cannot produce passing observations or leak into reports', async t => {
   let requests = 0
-  const port = await listen(t,(_req,res)=>{
-    requests++
-    res.writeHead(307,{location:'/another-route'})
-    res.end(secret)
+  const port = await listen(t, (req, res) => {
+    const p = plan('codex', slots[requests++], secret)
+    const packet = example(p, 'healthy')
+    assert.equal(req.headers.accept, packet.mime)
+    assert.equal(req.headers['accept-encoding'], 'identity')
+    const privateValue = secret + '/home/PATH_SENTINEL'
+    if (p.slot === 'variant-json') {
+      res.writeHead(200, ['Content-Type', packet.mime, 'content-type', 'text/plain; note=' + privateValue])
+    } else if (p.slot === 'variant-sse') {
+      res.writeHead(200, {'Content-Type': packet.mime, 'Content-Encoding': privateValue})
+    } else {
+      res.writeHead(200, {'Content-Type': packet.mime + '; charset=utf-8', 'Content-Encoding': 'Identity'})
+    }
+    res.end(packet.body)
   })
-  const result = await probe(plan('codex','control-json','probe'),port)
-  assert.equal(requests,1)
-  assert.deepEqual(result,{http:307,code:'HTTP'})
+  const dir = join(folder(t), 'headers')
+  const result = await cli('doctor','--agent','codex','--model',secret,'--json','--out',dir,
+    '--base-url','http://127.0.0.1:'+port+'/v1')
+  const file = join(dir, 'bundle.json')
+  const replay = await cli('replay',file,'--json')
+  const report = await cli('report',file)
+  assert.equal(requests,4)
+  assert.doesNotMatch(result.out+result.err+report.out+report.err+replay.err,/SECRET_SENTINEL|PATH_SENTINEL/)
+  assert.deepEqual(JSON.parse(result.out).rows, [
+    {http:200,code:'OK'}, {http:200,code:'OK'},
+    {http:200,code:'FORMAT'}, {http:200,code:'FORMAT'}
+  ])
+  assert.equal(result.code,1)
+  assert.deepEqual(replay,result)
+  assert.equal(report.code,0)
+  assert.equal(report.out,readFileSync(join(dir,'issue.md'),'utf8'))
+  assert.match(report.out,/^# Draft · FAIL/)
 })
 
 for (const agent of ['opencode','codex'] as const) {
   test('local readiness / ' + agent + ' separates both controls from variant evidence', async t => {
     let requests = 0
     const port = await listen(t, async (req,res) => {
-      const slot = slots[requests++ % 4]
+      const group = Math.floor(requests / slots.length)
+      const slot = slots[requests++ % slots.length]
       const p = plan(agent,slot,'synthetic')
       let body = ''
       for await (const chunk of req) body += chunk
       assert.equal(req.url,p.path)
       assert.deepEqual(JSON.parse(body),p.payload)
-      // Second group: neither control works, so the rejection is not isolated.
-      if (requests > 4 && !p.variant) { res.writeHead(503); res.end(); return }
       if (p.variant) { res.writeHead(422); res.end(); return }
+      // Both controls pass, then neither, then just the JSON control.
+      if (group === 1 || (group === 2 && p.stream)) { res.writeHead(503); res.end(); return }
       const packet = example(p,'healthy')
       res.writeHead(packet.status, {'Content-Type':packet.mime})
       res.end(packet.body)
@@ -120,26 +130,13 @@ for (const agent of ['opencode','codex'] as const) {
     assert.equal(blocked.code,2)
     assert.match(blocked.out,/Both controls passed — no/)
     assert.match(blocked.out,/Both variants diverged from passing controls — no/)
-    assert.equal(requests,8)
+    const partial = await run()
+    assert.equal(partial.code,3)
+    assert.match(partial.out,/^# REVIEW/)
+    assert.match(partial.out,/Both variants diverged from passing controls — no/)
+    assert.equal(requests,12)
   })
 }
-test('bounded time, payload size, invalid UTF-8 and connection abort',async t=>{
-  let requests = 0
-  const port = await listen(t,(_req,res)=>{
-    res.writeHead(200,{'Content-Type':'application/json'})
-    switch (++requests) {
-      case 1: res.end(Buffer.alloc(maxBytes+1)); break
-      case 2: res.end(Buffer.from([0xff,0xff])); break
-      case 3: res.destroy(); break
-      case 4: res.write('{'); break
-    }
-  })
-  const p = plan('codex','control-json','model')
-  assert.equal((await probe(p,port)).code,'SIZE')
-  assert.equal((await probe(p,port)).code,'FORMAT')
-  assert.equal((await probe(p,port)).code,'CONNECT')
-  assert.equal((await probe(p,port,130)).code,'TIMEOUT')
-})
 test('demo success represents example delivery, replay returns the finding',async t=>{
   const dir = join(folder(t),'notes')
   const run = await cli('demo','namespace-flat','--out',dir)

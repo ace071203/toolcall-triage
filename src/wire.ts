@@ -191,11 +191,18 @@ function judge(p: Plan, t: Turn): Code {
   return JSON.stringify(colors.sort()) === JSON.stringify(expected) ? 'OK' : 'UNEXPECTED'
 }
 
+export function expectedMediaType(p: Plan): string {
+  return p.stream ? 'text/event-stream' : 'application/json'
+}
+
+export function matchesMediaType(p: Plan, mime: string): boolean {
+  return mime.split(';', 1)[0].trim().toLowerCase() === expectedMediaType(p)
+}
+
 export function examine(p: Plan, packet: Packet): Observation {
   const { status, mime, body } = packet
   if (status !== 200) return observe(status, 'HTTP')
-  const media = mime.toLowerCase().split(';')[0].trim()
-  if (media !== (p.stream ? 'text/event-stream' : 'application/json')) return observe(200, 'FORMAT')
+  if (!matchesMediaType(p, mime)) return observe(200, 'FORMAT')
   try {
     const turn = !p.stream ? jsonTurn(p, parse(body)) :
       p.agent === 'codex' ? responseStream(p, dataFrames(body)) : chatStream(dataFrames(body))

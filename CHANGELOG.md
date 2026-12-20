@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### HTTP validation and mock coverage
+
+- Reject ambiguous HTTP 200 media types and unsupported content encodings before reading the body. A stalled body no longer masks a wrong media type as a timeout.
+- Extended mock coverage for partial controls, redirects, split UTF-8 and SSE boundaries, byte limits, interrupted bodies and offline reporting. Live T04 model verification remains deferred.
+
 ### T06 — llama.cpp profile
 
 - Added `llama-cpp` for explicit parallel calls and `demo llama-reused-id` for an offline identity mismatch. Generic Chat payloads remain unchanged.
