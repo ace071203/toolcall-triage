@@ -8,7 +8,7 @@ Read [SPEC.md](SPEC.md) for behavior, [ARCHITECTURE.md](ARCHITECTURE.md) for bou
 - Start changes with an observable failure or acceptance test. Prefer the smallest complete change. Use English for public docs, code and diagnostics. Summarize work for the owner in Korean.
 - Exercise failure, success and uncertainty. The default demo deliberately shows `FAIL / FLAT_NAME`. Its exit code is 0. A replay of the same observations exits 1.
 - Maintain backward readability of `tct/1`. Keep the checked-in examples stable unless the task explicitly revises them. If a change affects a contract, update its specification and tests.
-- The built-in Node loader runs TypeScript without type checking. State separately whether a compiler was run.
+- The built-in Node loader runs TypeScript without type checking. State separately whether a compiler was run. Run `npm run test:sdk` separately for offline SDK comparisons.
 
 ## Product boundaries
 

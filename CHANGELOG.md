@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### T03 — Client comparison
+
+- Compared a pinned Codex request builder with the synthetic profile. Added separate offline checks of the pinned OpenAI Node SSE decoder on three synthetic streams, not an installed agent.
+
 ### T02 — Development checks
 
 - Pinned TypeScript and Node types for strict, no-emit checking. Preserved the install-free CLI and core suite.

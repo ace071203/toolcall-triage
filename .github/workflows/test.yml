@@ -19,4 +19,5 @@ jobs:
       - run: npm run demo
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
+      - run: npm run test:sdk
       - run: npm run test:pack

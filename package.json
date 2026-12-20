@@ -11,11 +11,13 @@
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc --project tsconfig.json",
     "test:pack": "node checks/pack.ts",
+    "test:sdk": "node --test checks/sdk.test.ts",
     "demo": "node src/cli.ts demo namespace-flat",
     "triage": "node src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
+    "openai": "7.80.0",
     "typescript": "5.9.3"
   }
 }

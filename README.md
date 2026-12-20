@@ -89,6 +89,7 @@ The suite uses in-memory examples and temporary loopback servers on ephemeral po
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
 npm run typecheck
+npm run test:sdk
 npm run test:pack
 ```
 
@@ -96,6 +97,7 @@ Type checking covers the source, tests and development checks without emitting f
 
 - [Behavior and file format](SPEC.md)
 - [Architecture and limitations](ARCHITECTURE.md)
+- [Pinned Codex source comparison and offline SDK check](docs/CODEX-COMPARISON.md)
 - [Contributor instructions](AGENTS.md)
 - [Tasks and acceptance criteria](TASKS.md) · [Roadmap](ROADMAP.md)
 - [Changelog](CHANGELOG.md) · Private development only; hosted checks are manual.
