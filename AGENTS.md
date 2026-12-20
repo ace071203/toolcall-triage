@@ -4,7 +4,7 @@
 
 Read [SPEC.md](SPEC.md) for behavior, [ARCHITECTURE.md](ARCHITECTURE.md) for boundaries and [TASKS.md](TASKS.md) for acceptance tests. [ROADMAP.md](ROADMAP.md) contains estimates. Respect the current task and the user's edits. Keep the runnable baseline. The Korean handoff lives in [CODEX_START.md](CODEX_START.md).
 
-- Use Node 24.12+ with erasable TypeScript and explicit `.ts` imports. Run `npm test` and `npm run demo` from the repository root. No install is needed.
+- Use Node 24.12+ with erasable TypeScript and explicit `.ts` imports. Run `npm test` and `npm run demo` from the repository root without installing dependencies. For development checks use `npm ci --ignore-scripts --no-audit --no-fund`, `npm run typecheck` and `npm run test:pack`.
 - Start changes with an observable failure or acceptance test. Prefer the smallest complete change. Use English for public docs, code and diagnostics. Summarize work for the owner in Korean.
 - Exercise failure, success and uncertainty. The default demo deliberately shows `FAIL / FLAT_NAME`. Its exit code is 0. A replay of the same observations exits 1.
 - Maintain backward readability of `tct/1`. Keep the checked-in examples stable unless the task explicitly revises them. If a change affects a contract, update its specification and tests.

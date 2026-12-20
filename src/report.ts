@@ -8,7 +8,7 @@ export type Bundle = {
 export function valid(value: unknown): asserts value {
   if (!value) throw new Error('invalid evidence')
 }
-export function exact(v: unknown, keys: string[]): asserts v is Record<string, unknown> {
+export function exact<K extends string>(v: unknown, keys: K[]): asserts v is Record<K, unknown> {
   valid(typeof v === 'object' && v !== null && !Array.isArray(v))
   valid(Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k)))
 }

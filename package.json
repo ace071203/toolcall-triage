@@ -4,10 +4,18 @@
   "private": true,
   "type": "module",
   "description": "Compare local tool-call responses with controlled requests and produce a minimal evidence report.",
-  "engines": { "node": ">=24.12" },
+  "engines": {
+    "node": ">=24.12"
+  },
   "scripts": {
     "test": "node --test tests/*.test.ts",
+    "typecheck": "tsc --project tsconfig.json",
+    "test:pack": "node checks/pack.ts",
     "demo": "node src/cli.ts demo namespace-flat",
     "triage": "node src/cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
   }
 }

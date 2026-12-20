@@ -84,7 +84,15 @@ node --version
 npm test
 ```
 
-The suite uses in-memory examples and temporary loopback servers on ephemeral ports. The Node runtime strips erasable TypeScript syntax. Runtime tests and static type checks are separate. This preview needs no dependency install and is marked private.
+The suite uses in-memory examples and temporary loopback servers on ephemeral ports. The Node runtime strips erasable TypeScript syntax. The CLI, demo and core tests require no dependency install. For development checks only:
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm run typecheck
+npm run test:pack
+```
+
+Type checking covers the source, tests and development checks without emitting files. The packaging check compiles to a temporary directory, installs that private build offline and compares its demo output with the source. It does not publish anything.
 
 - [Behavior and file format](SPEC.md)
 - [Architecture and limitations](ARCHITECTURE.md)
