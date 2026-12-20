@@ -1,5 +1,5 @@
 // Small, synthetic comparisons. Nothing in these declarations is executable.
-export const agents = ['codex', 'opencode', 'chat'] as const
+export const agents = ['codex', 'opencode', 'chat', 'llama-cpp'] as const
 export type Agent = typeof agents[number]
 export const slots = ['control-json', 'control-sse', 'variant-json', 'variant-sse'] as const
 export type Slot = typeof slots[number]
@@ -15,7 +15,12 @@ export type Plan = {
 export const questions: Record<Agent, string> = {
   codex: 'Does a function under the lab namespace retain both its namespace and its name?',
   opencode: 'Does a short explanation before the call change structured tool output?',
-  chat: 'Do two requested calls retain distinct identities and complete arguments?'
+  chat: 'Do two requested calls retain distinct identities and complete arguments?',
+  'llama-cpp': 'With parallel calls enabled, do two requested calls retain distinct IDs and complete arguments?'
+}
+
+export function expectsPair(p: Plan): boolean {
+  return p.variant && (p.agent === 'chat' || p.agent === 'llama-cpp')
 }
 
 const tool = {
@@ -45,6 +50,7 @@ export function plan(agent: Agent, slot: Slot, model: string): Plan {
     : 'Call echo_color twice in one turn, once with blue and once with green.'
   return { ...common, path: '/v1/chat/completions', payload: {
     model, messages: [{ role: 'user', content }], tools: [{ type: 'function', function: tool }],
-    tool_choice: 'required', stream
+    tool_choice: 'required', stream,
+    ...(agent === 'llama-cpp' ? {parallel_tool_calls: true} : {})
   } }
 }

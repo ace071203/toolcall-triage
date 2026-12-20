@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### T06 — llama.cpp profile
+
+- Added `llama-cpp` for explicit parallel calls and `demo llama-reused-id` for an offline identity mismatch. Generic Chat payloads remain unchanged.
+- Limited the private source package preview to the runtime, manifest, license and user-facing documentation. No package was published.
+
 ### T05 — Regression draft
 
 - Added a two-event index collision test with a passing control. Linked existing reports and contribution guidance instead of filing a duplicate issue.

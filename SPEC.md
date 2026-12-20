@@ -29,6 +29,9 @@ Each run uses one model and two input shapes. Slot order is fixed. Compare contr
 | `codex` | POST `/v1/responses`, `store=false` | Wrap the function in namespace `lab` | The returned item retains separate `namespace` and `name` fields |
 | `opencode` | POST `/v1/chat/completions` | Ask for one explanatory sentence before calling | One structured call with the same argument |
 | `chat` | POST `/v1/chat/completions` | Ask for two calls in one turn | Blue and green, different call IDs, either order |
+| `llama-cpp` | POST `/v1/chat/completions` | Ask for two calls in one turn with parallel calls enabled in all four probes | Blue and green, different call IDs, either order |
+
+Only `llama-cpp` adds `parallel_tool_calls: true` to the chat payload. This flag is held constant across the control and variant. A one-call variant is `UNEXPECTED` and duplicate call IDs are `DUPLICATE_ID`. The synthetic `llama-reused-id` case changes only the variant stream. Both evidence formats accept the new profile; the synthetic source is valid only for a matching single run. No previous agent or example changes meaning.
 
 These labels name experiments. They do not establish that a specific client release emits exactly these bodies. No installed agent is launched.
 

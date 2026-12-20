@@ -43,7 +43,7 @@ async function listen(t: TestContext, handler: RequestListener) {
   assert(addr && typeof addr !== 'string')
   return addr.port
 }
-for (const [scenario,status] of [['namespace-flat',1],['parallel-ok',0],['markup-only',3]] as const) {
+for (const [scenario,status] of [['namespace-flat',1],['parallel-ok',0],['markup-only',3],['llama-reused-id',1]] as const) {
   test('loopback, privacy, issue and offline replay / ' + scenario, async t => {
     const agent = scenarios[scenario]
     let n = 0

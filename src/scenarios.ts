@@ -1,4 +1,4 @@
-import type { Agent, Plan } from './profiles.ts'
+import { expectsPair, type Agent, type Plan } from './profiles.ts'
 import type { Packet } from './wire.ts'
 
 // Authored examples, not captured traffic or claims about a current server.
@@ -6,7 +6,8 @@ export const scenarios = {
   'healthy': 'codex', 'namespace-flat': 'codex', 'namespace-rejected': 'codex',
   'summary-drift': 'codex', 'markup-only': 'opencode', 'wrong-color': 'opencode',
   'parallel-ok': 'chat', 'reused-id': 'chat', 'index-conflict': 'chat',
-  'bad-json': 'chat', 'object-args': 'opencode', 'truncated': 'opencode'
+  'bad-json': 'chat', 'object-args': 'opencode', 'truncated': 'opencode',
+  'llama-reused-id': 'llama-cpp'
 } as const satisfies Record<string, Agent>
 export type Scenario = keyof typeof scenarios
 
@@ -44,9 +45,10 @@ export function example(p: Plan, scenario: Scenario): Packet {
   const leak = active === 'markup-only'
   const content = leak ? 'Example only: <function=echo_color>…</function></tool_call>' : null
   const finish_reason = leak ? 'stop' : 'tool_calls'
-  const colors = p.agent === 'chat' && p.variant ? ['blue', 'green'] : [active === 'wrong-color' ? 'green' : 'blue']
+  const colors = expectsPair(p) ? ['blue', 'green'] : [active === 'wrong-color' ? 'green' : 'blue']
+  const reuse = active === 'reused-id' || active === 'llama-reused-id'
   const calls = leak ? [] : colors.map((color, i) => ({
-    type: 'function', id: active === 'reused-id' && p.stream ? 'same' : 'call_' + i,
+    type: 'function', id: reuse && p.stream ? 'same' : 'call_' + i,
     function: {name: 'echo_color', arguments: active === 'object-args' ? {color} :
       active === 'bad-json' && p.stream ? '{"color":' : JSON.stringify({color})}
   }))

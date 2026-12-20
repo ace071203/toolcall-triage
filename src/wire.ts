@@ -1,4 +1,4 @@
-import type { Plan } from './profiles.ts'
+import { expectsPair, type Plan } from './profiles.ts'
 import { Signal, stop, observe, type Code, type Observation } from './signals.ts'
 
 export type Packet = { status: number, mime: string, body: string }
@@ -187,7 +187,7 @@ function judge(p: Plan, t: Turn): Code {
     colors.push(args.color)
   }
   if (p.agent !== 'codex' && t.finish !== 'tool_calls') return 'FINISH'
-  const expected = p.agent === 'chat' && p.variant ? ['blue', 'green'] : ['blue']
+  const expected = expectsPair(p) ? ['blue', 'green'] : ['blue']
   return JSON.stringify(colors.sort()) === JSON.stringify(expected) ? 'OK' : 'UNEXPECTED'
 }
 

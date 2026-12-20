@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { plan, slots, type Agent, type Slot } from '../src/profiles.ts'
+import { agents, plan, slots, type Agent, type Slot } from '../src/profiles.ts'
 import { example, scenarios, type Scenario } from '../src/scenarios.ts'
 import { examine } from '../src/wire.ts'
 import { assess, validate, format } from '../src/report.ts'
@@ -16,6 +16,7 @@ const expected = {
   'wrong-color':['REVIEW','UNEXPECTED','UNEXPECTED'],
   'parallel-ok':['PASS','OK','OK'],
   'reused-id':['FAIL','OK','DUPLICATE_ID'],
+  'llama-reused-id':['FAIL','OK','DUPLICATE_ID'],
   'index-conflict':['FAIL','OK','INDEX_COLLISION'],
   'bad-json':['FAIL','OK','ARG_JSON'],
   'object-args':['FAIL','ARG_TYPE','ARG_TYPE'],
@@ -56,10 +57,24 @@ test('only the namespace wrapper changes in the paired Responses request', () =>
   assert.equal(b.store,false)
 })
 test('4 probes change exactly one factor per pair', () => {
-  for (const agent of ['chat','codex','opencode'] as Agent[]) {
+  for (const agent of agents) {
     const ps = slots.map(slot=>plan(agent,slot,'m'))
     for(const n of [0,2]) assert.deepEqual({...ps[n].payload,stream:true},ps[n+1].payload)
     assert.notDeepEqual(ps[0].payload,ps[2].payload)
+  }
+})
+test('llama.cpp enables parallel calls on both pairs without changing generic chat', () => {
+  for (const slot of slots) {
+    const base = plan('chat',slot,'synthetic')
+    const p = plan('llama-cpp',slot,'synthetic')
+    assert.equal(p.path, '/v1/chat/completions')
+    assert.equal(Object.hasOwn(base.payload,'parallel_tool_calls'), false)
+    assert.deepEqual(p.payload, {...base.payload,parallel_tool_calls:true})
+    assert.equal(examine(p,example(base,'parallel-ok')).code,'OK')
+    if (p.variant) {
+      const single = plan('chat',p.stream ? 'control-sse' : 'control-json','synthetic')
+      assert.equal(examine(p,example(single,'parallel-ok')).code,'UNEXPECTED')
+    }
   }
 })
 function changed(agent: Agent, slot: Slot, alter: (s:string)=>string) {

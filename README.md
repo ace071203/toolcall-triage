@@ -47,8 +47,19 @@ node src/cli.ts doctor --agent codex --base-url http://127.0.0.1:11434/v1 --mode
 | `codex` | A function is wrapped in a namespace on the Responses route |
 | `opencode` | A Chat Completions request asks for a sentence before the call |
 | `chat` | A Chat Completions request asks for two distinct colors in one turn |
+| `llama-cpp` | Same two-color test with `parallel_tool_calls: true` set on both pairs |
 
 These are synthetic experiments inspired by agent integration problems. No agent is started. Each comparison makes four sequential requests with 15-second deadlines. It sends a fixed prompt, one inert function declaration and your model identifier. It never executes any returned tool. Only explicit IPv4 loopback addresses in the documented form are accepted.
+
+### llama.cpp profile
+
+Try `node src/cli.ts demo llama-reused-id` offline. The synthetic SSE variant reports `DUPLICATE_ID`; the JSON variant and both controls pass. For a local llama-server configured for function calling with a suitable Jinja template, replace the placeholders:
+
+```sh
+node src/cli.ts doctor --agent llama-cpp --base-url http://127.0.0.1:PORT/v1 --model MODEL --runs 2
+```
+
+This profile requests parallel calls, not concurrent HTTP requests. The synthetic case is motivated by [a prior user report](https://github.com/ggml-org/llama.cpp/issues/27966), not proof of a current defect. No live llama-server was tested.
 
 ## Check whether a failure repeats
 
