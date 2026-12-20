@@ -93,6 +93,36 @@ test('reject redirects and avoid reflecting error responses', async t=>{
   assert.equal(requests,1)
   assert.deepEqual(result,{http:307,code:'HTTP'})
 })
+
+for (const agent of ['opencode','codex'] as const) {
+  test('local readiness / ' + agent + ' separates both controls from variant evidence', async t => {
+    let requests = 0
+    const port = await listen(t, async (req,res) => {
+      const slot = slots[requests++ % 4]
+      const p = plan(agent,slot,'synthetic')
+      let body = ''
+      for await (const chunk of req) body += chunk
+      assert.equal(req.url,p.path)
+      assert.deepEqual(JSON.parse(body),p.payload)
+      // Second group: neither control works, so the rejection is not isolated.
+      if (requests > 4 && !p.variant) { res.writeHead(503); res.end(); return }
+      if (p.variant) { res.writeHead(422); res.end(); return }
+      const packet = example(p,'healthy')
+      res.writeHead(packet.status, {'Content-Type':packet.mime})
+      res.end(packet.body)
+    })
+    const run = () => cli('doctor','--agent',agent,'--model','synthetic',
+      '--base-url','http://127.0.0.1:'+port+'/v1')
+    const isolated = await run()
+    assert.equal(isolated.code,1)
+    assert.match(isolated.out,/Both variants diverged from passing controls — yes/)
+    const blocked = await run()
+    assert.equal(blocked.code,2)
+    assert.match(blocked.out,/Both controls passed — no/)
+    assert.match(blocked.out,/Both variants diverged from passing controls — no/)
+    assert.equal(requests,8)
+  })
+}
 test('bounded time, payload size, invalid UTF-8 and connection abort',async t=>{
   let requests = 0
   const port = await listen(t,(_req,res)=>{

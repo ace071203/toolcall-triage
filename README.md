@@ -98,6 +98,7 @@ Type checking covers the source, tests and development checks without emitting f
 - [Behavior and file format](SPEC.md)
 - [Architecture and limitations](ARCHITECTURE.md)
 - [Pinned Codex source comparison and offline SDK check](docs/CODEX-COMPARISON.md)
+- [Local Ollama procedure and current verification limits](docs/LOCAL-CHECK.md)
 - [Contributor instructions](AGENTS.md)
 - [Tasks and acceptance criteria](TASKS.md) · [Roadmap](ROADMAP.md)
 - [Changelog](CHANGELOG.md) · Private development only; hosted checks are manual.

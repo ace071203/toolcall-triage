@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### T04 — Local readiness
+
+- Added independent loopback checks for control failures on the explanation and namespace routes. Documented the local procedure. A live comparison is pending a suitable installed local model.
+
 ### T03 — Client comparison
 
 - Compared a pinned Codex request builder with the synthetic profile. Added separate offline checks of the pinned OpenAI Node SSE decoder on three synthetic streams, not an installed agent.
