@@ -2,9 +2,29 @@
 
 ## Unreleased
 
+### Added
+
+- `clients [--json]` prints the client matrix recorded with this release. It works offline and needs no SDK or Python. `npm run clients` still measures again in a checkout, and the two are labeled differently.
+- Vercel AI SDK 7.1.17 in the client lab, through its real OpenAI provider. The earlier 60 observations are unchanged; 15 were added.
+- The lab output now names the wire signal of each input, separates malformed server output from client loss, summarizes each client and lists changes between two versions of one client.
+- `--version`, and a short view with a next step when the CLI runs in a terminal. `NO_COLOR` is respected.
+- Contribution, security, support and conduct guides, issue templates, a Korean user guide, a logo and a banner.
+
+### Changed
+
+- Each kind of invalid input now has its own message and fix. Exit codes are unchanged, and input is still never repeated.
+- An installed package prints `toolcall-triage` in help and issue drafts instead of the checkout command.
+- Public documentation is in English. Development records moved to [docs/internal](docs/internal/TASKS.md).
+
+Piped output, `--json`, `tct/1` and `tct/series-1` are unchanged.
+
+## Development history
+
+Work before the first release, by internal task number.
+
 ### Developer handoff
 
-- Added a [Claude Code entry point](CLAUDE.md) and [T09 checkpoint](docs/HANDOFF.md). Clarified the distinction between the product CLI and the development-only client lab.
+- Added a [Claude Code entry point](CLAUDE.md) and [T09 checkpoint](docs/internal/HANDOFF.md). Clarified the distinction between the product CLI and the development-only client lab.
 
 ### T09 — Cross-client observations
 

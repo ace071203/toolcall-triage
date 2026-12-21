@@ -13,17 +13,20 @@ One TypeScript process handles each product CLI command. Data moves from a sourc
 | [wire.ts](src/wire.ts) | Packet and plan | Decode JSON or SSE, assemble one turn, classify the first mismatching field |
 | [signals.ts](src/signals.ts) | Fixed enum | Associate each code with the observed boundary and auditable wording |
 | [report.ts](src/report.ts) | Four validated observations | Derive a verdict, interpret control evidence, format Markdown and preserve the versioned bundle shape |
+| [terminal.ts](src/terminal.ts) | Validated single run or series | Short view for an interactive terminal. Piped output keeps the Markdown from `report.ts` and `series.ts`. |
+| [clients.ts](src/clients.ts) | `recorded.json`, saved by the lab | Print the recorded client matrix. Measures nothing. |
 | [series.ts](src/series.ts) | Single bundle or closed series wrapper | Validate each run through the single-run validator, count verdicts and per-slot pairs, and render series Markdown |
 
-### Three independent entry paths
+### Four independent entry paths
 
 1. **Demo** builds packets from authored scenarios. It shares the production validation path and never opens a socket.
 2. **Doctor** uses one explicit local port. The packet lives in memory only. Each of 1–5 sequential comparisons produces four observations. An unsuccessful POST also produces a row.
-3. **Replay and report** read only a small local evidence file. No request is rebuilt from an untrusted field. The same assessment function powers all paths.
+3. **Replay and report** read only a small local evidence file. No request is rebuilt from an untrusted field. The same assessment function powers these three paths.
+4. **Clients** prints a file shipped with the release. It takes no input and opens no connection.
 
 ## Development-only client lab
 
-The [lab CLI](checks/clients/cli.ts) runs outside the installed product. The [case definitions](checks/clients/cases.ts) declare input expectations independently of wire verdicts. A [disposable server](checks/clients/server.ts) builds each response once and checks request counts. The [Node adapter](checks/clients/node.ts) runs in process; isolated [Python workers](checks/clients/consumer.py) return synthetic observations over a private pipe. The comparator publishes only bounded fields in Markdown or `tct/clients-1` JSON. This output is not a product replay bundle.
+The [lab CLI](checks/clients/cli.ts) runs outside the installed product. The [case definitions](checks/clients/cases.ts) declare input expectations independently of wire verdicts. A [disposable server](checks/clients/server.ts) builds each response once and checks request counts. The [Node](checks/clients/node.ts) and [Vercel](checks/clients/vercel.ts) adapters run in process; isolated [Python workers](checks/clients/consumer.py) return synthetic observations over a private pipe. The comparator publishes only bounded fields in Markdown or `tct/clients-1` JSON. This output is not a product replay bundle.
 
 The [SDK checks](checks/sdk.test.ts) test a different boundary: decoding events does not establish what a client returns after assembling them. See the [client guide](docs/CLIENT_COMPATIBILITY.md) for the pinned versions and known differences.
 

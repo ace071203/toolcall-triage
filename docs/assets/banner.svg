@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" role="img" aria-labelledby="t d">
+  <title id="t">Tool Call Triage</title>
+  <desc id="d">One response reaches two clients. One keeps the tool call, the other loses its arguments.</desc>
+  <rect width="1200" height="300" rx="20" fill="#14212b"/>
+  <g font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="64" y="138" fill="#eef4f6" font-size="58" font-weight="700">Tool Call Triage</text>
+    <text x="66" y="188" fill="#a9bcc6" font-size="25">Malformed on the wire, or lost in the client?</text>
+  </g>
+  <g fill="none" stroke-width="7" stroke-linecap="round">
+    <path d="M688 150h60c50 0 40-66 90-66h32" stroke="#5fd0c0"/>
+    <path d="M748 150c50 0 40 66 90 66h32" stroke="#f2b04b" stroke-dasharray="20 17"/>
+  </g>
+  <circle cx="688" cy="150" r="13" fill="#eef4f6"/>
+  <g font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" font-size="21">
+    <rect x="880" y="54" width="256" height="60" rx="10" fill="#1d303c" stroke="#5fd0c0" stroke-width="2"/>
+    <text x="900" y="91" fill="#eef4f6">{"color":"blue"}</text>
+    <rect x="880" y="186" width="256" height="60" rx="10" fill="#1d303c" stroke="#f2b04b" stroke-width="2" stroke-dasharray="9 7"/>
+    <text x="900" y="223" fill="#f2b04b">arguments: lost</text>
+  </g>
+</svg>

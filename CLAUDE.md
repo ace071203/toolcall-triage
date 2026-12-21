@@ -4,7 +4,7 @@
 
 [AGENTS.md](AGENTS.md) is the shared source of truth. **Start here** covers coding and review conventions, **Product boundaries** governs network and evidence handling, and **Private project workflow** governs commits, authentication and pushes. Apply those rules to the current task. Edit shared rules there, not here.
 
-Read the [developer handoff](docs/HANDOFF.md) before T10. The original [Codex prompt](CODEX_START.md) and the first sprint in [ROADMAP.md](ROADMAP.md) are historical, not instructions to restart T01. T04 remains owner-deferred.
+Read the [developer handoff](docs/internal/HANDOFF.md) before changing code. The original [Codex prompt](docs/internal/CODEX_START.md) and the [first sprint plan](docs/internal/ROADMAP-2026-12.ko.md) are historical, not instructions to restart T01. T04 remains owner-deferred.
 
 ## Which layer are you changing?
 
@@ -27,7 +27,7 @@ npm run test:pack
 npm run test:clients
 ```
 
-Compare results to the [handoff baseline](docs/HANDOFF.md#verification-baseline). Inspect the actual matrix with `npm run --silent clients` or `npm run --silent clients -- --json`. A completed comparison is not a verdict that all clients behaved correctly.
+Compare results to the [handoff baseline](docs/internal/HANDOFF.md#verification-baseline). Inspect the actual matrix with `npm run --silent clients` or `npm run --silent clients -- --json`. A completed comparison is not a verdict that all clients behaved correctly.
 
 ## Before committing
 

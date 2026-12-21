@@ -8,8 +8,8 @@ Local baseline checked on 2026-12-21 with Node 24.24.0 on Linux. The source file
 
 | Test group | Checks | Scope |
 |---|---:|---|
-| [Engine](../tests/engine.test.ts) | 29 | 12 generated cases, three checked-in report pairs, one-factor comparisons, SSE boundaries, argument ambiguity, decisions and strict imports |
-| [CLI](../tests/cli.test.ts) | 7 | Three loopback profiles, JSON and stream delivery, export and replay, error privacy, redirects, byte and time budgets, directory collision |
+| [Engine](../../tests/engine.test.ts) | 29 | 12 generated cases, three checked-in report pairs, one-factor comparisons, SSE boundaries, argument ambiguity, decisions and strict imports |
+| [CLI](../../tests/cli.test.ts) | 7 | Three loopback profiles, JSON and stream delivery, export and replay, error privacy, redirects, byte and time budgets, directory collision |
 | Total | 36 | All passed locally |
 
 ## T01 · repeated comparisons
@@ -40,7 +40,7 @@ The earlier counts describe historical baselines. The core suite at T06 covered 
 
 ### HTTP regression checks
 
-On Windows with Node 24.19.0 the expanded core suite covers 64 cases. The [transport suite](../tests/transport.test.ts) uses a shared [disposable loopback server](../tests/loopback.ts). Before the fix, a valid body with duplicate media types or an unsupported content encoding could pass. Wrong media types could also yield TIMEOUT if the body stalled. All three now yield FORMAT for HTTP 200. The CLI regression checks that the saved draft and offline replay retain the diagnosis without copying synthetic secret or path markers.
+On Windows with Node 24.19.0 the expanded core suite covers 64 cases. The [transport suite](../../tests/transport.test.ts) uses a shared [disposable loopback server](../../tests/loopback.ts). Before the fix, a valid body with duplicate media types or an unsupported content encoding could pass. Wrong media types could also yield TIMEOUT if the body stalled. All three now yield FORMAT for HTTP 200. The CLI regression checks that the saved draft and offline replay retain the diagnosis without copying synthetic secret or path markers.
 
 ### Historical package review before T07
 
@@ -58,7 +58,7 @@ No live model, remote CI, external issue submission or package publication was i
 
 ## T08 · Offline incident regressions
 
-Windows, Node 24.19.0, npm 11.17.0. The starting point was T07 (`6326dcc`): 84 core tests and four offline SDK/profile tests. Two of the three new completion tests initially failed. The second round of tests exposed three missing CLI scenarios. No existing check was dropped. The [case guide](REAL_WORLD_CASES.md) lists the historical sources and what each comparison can establish.
+Windows, Node 24.19.0, npm 11.17.0. The starting point was T07 (`6326dcc`): 84 core tests and four offline SDK/profile tests. Two of the three new completion tests initially failed. The second round of tests exposed three missing CLI scenarios. No existing check was dropped. The [case guide](../REAL_WORLD_CASES.md) lists the historical sources and what each comparison can establish.
 
 | Command | Local result |
 |---|---|
@@ -77,7 +77,7 @@ These checks used no captures, live model, agent session, remote workflow or ups
 Windows, Node 24.19.0, npm 11.17.0, Python 3.11.9. Baseline `2c493d8` passed 102 core tests and five offline SDK/profile tests. The new tests failed before the comparison modules existed. The first Python setup exposed an incompatible 3.24.0 SDK pin. Both isolated installations were checked with `pip check` and the shared pins were verified with `pip install --no-index` against the installed packages.
 
 - `npm test`: 102 passed. `npm run test:sdk`: five passed. Neither depends on the Python environments.
-- `npm run test:clients`: five additional tests passed. The [client comparison](CLIENT_COMPATIBILITY.md) covers 15 fixed inputs × four pinned configurations. The 60 observations are not 60 additional unit tests. Rejection is different from zero calls. The missing-environment test checks exit 3 and constant diagnostics without private markers.
+- `npm run test:clients`: five additional tests passed. The [client comparison](../CLIENT_COMPATIBILITY.md) covers 15 fixed inputs × four pinned configurations. The 60 observations are not 60 additional unit tests. Rejection is different from zero calls. The missing-environment test checks exit 3 and constant diagnostics without private markers.
 - `npm run typecheck`: TypeScript 5.9.3 passed separately. `npm run test:pack`: the 13-file package excluded the development harness and six installed demos matched the source. `npm run demo`: intentional FAIL / FLAT_NAME, exit 0.
 
 Review found that literal finish-label comparisons would flag normal Pydantic mappings. We retained the original labels and compared their equivalents. An additional control changed only the summary in the completion-only reconstruction. A request-count check rejects fabricated rows, and the public renderer rejects unknown worker statuses. No upstream SDK was changed. Vercel AI SDK and LangChain were source reviews only. T04 remains deferred; no live inference, remote CI or publication.

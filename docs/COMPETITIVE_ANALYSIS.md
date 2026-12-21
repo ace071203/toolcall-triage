@@ -13,6 +13,8 @@ Source review, 2026-12-21. Links pin the default-branch revisions returned by Gi
 
 ## A claim we can test
 
+The [recorded matrix](CLIENT_COMPATIBILITY.md) now supports the claim: identical bodies produced different calls in clients that all returned without an error, and one version pair shows a fix.
+
 A useful distinction is the **combination** of public incident provenance, a common HTTP body, pinned client finalizers, and separate call-count, argument, identity and termination evidence. This review does not establish market exclusivity. The test is whether identical input reveals a difference that an endpoint score would hide.
 
 For example, [the completion-only case](REAL_WORLD_CASES.md) has usable final item events but an empty summary. Counting decoded events, validating a provider response, and inspecting the client's final calls answer different questions. Conversely a consumer that faithfully retains a duplicate ID has not established that routing is safe. Keep both observations rather than ranking the client by a single pass rate.

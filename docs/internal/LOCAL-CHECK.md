@@ -19,7 +19,7 @@ Each invocation starts with plain-function JSON and SSE controls on its own rout
 
 ## What was actually tested
 
-The disposable servers in [the CLI tests](../tests/cli.test.ts) return HTTP 422 for both variants on each route. Only the controls change:
+The disposable servers in [the CLI tests](../../tests/cli.test.ts) return HTTP 422 for both variants on each route. Only the controls change:
 
 | Control JSON | Control SSE | Result | Interpretation |
 |---|---|---|---|

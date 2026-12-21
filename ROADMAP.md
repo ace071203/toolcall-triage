@@ -1,32 +1,23 @@
-# 로드맵 · 첫 14일과 지속 여부
+# Roadmap
 
-아래 일정은 프로젝트 시작 당시의 계획이다. 실제 진행 상황은 [작업 기록](TASKS.md), T09 이후의 제안은 [개발 인수인계](docs/HANDOFF.md)를 참고한다.
+No dates are promised. An item moves up when a reproducible report shows that it would have helped someone. The original 14-day plan is kept in [Korean](docs/internal/ROADMAP-2026-12.ko.md).
 
-**판단 기준**　개발자가 원인을 좁히는 데 이 결과를 실제로 쓰는지 확인한다. 프로젝트 일정과 수치는 팀이 정한 실험 목표이며 지원 프로그램의 공식 기준과 무관하다.
+## Next
 
-## 14일 계획
+- **Live local server check.** Run `doctor` against one pinned server and one tool-capable model, and record what the synthetic cases miss. Deferred until the owner chooses the setup.
+- **Second version pair.** The version comparison covers one known change in Pydantic AI. A second client with an unchanged and a changed case would test the classifier on something it was not built around.
+- **Linux and macOS results.** The client matrix was recorded on Windows only.
 
-| 기간 | 우선 작업 | 결과와 완료 기준 |
-|---|---|---|
-| 시작 시점 | T00 초기 동작 | 로컬 테스트와 모의 응답 예제. 실제 클라이언트 호환성은 미검증 |
-| 1~3일 | T01 반복 비교 | 단발성 오류와 반복 오류를 구분하고 요약 파일로 동일한 판정을 재생 |
-| 4~5일 | T02 정적 검사 | 테스트, 타입 검사, 저장소 내부 CI 구성의 검증 범위를 구분 |
-| 6~8일 | T03 프로필 검증 | 실제 클라이언트 한 버전에 대한 필드 비교표와 합성 재현 테스트 |
-| 9~11일 | T04 로컬 검증 | Ollama와 모델 한 조합에서 대조·변형 결과를 구분. 장비가 없으면 미검증으로 남김 |
-| 12~13일 | T05 기여 초안 | 중복 조사, 최소 예시와 검토 가능한 이슈 초안 한 건 |
-| 14일 | 내부 평가 | 다른 개발자가 README만 보고 예제를 재현할 수 있는지 확인. 공개 여부는 별도로 결정 |
+## Later
 
-네 종류 서버와 약 20개 검사를 동시에 추가하면 어느 차이가 실제 사용자에게 중요한지 파악하기 어렵다. 먼저 한 조합의 진단과 재현 과정을 끝낸 뒤 검증 대상을 넓힌다.
+- **LangChain OpenAI integration.** It keeps invalid calls in a separate collection, so an adapter must read both collections before reporting a loss.
+- **Node.js 22 support for the installed CLI.** The package ships compiled JavaScript, but only 24.12 and later is tested.
+- **More wire surfaces** such as custom tools or Anthropic Messages, once a public incident needs them.
 
-## 유지 여부를 결정하는 질문
+## Not planned
 
-- **30일** — 한 명이라도 기존 로그보다 이 결과가 문제 설명에 더 도움이 됐는지 묻고, 어떤 항목이 빠졌는지 기록한다. 허용된 피드백만 사용한다.
-- **60일** — 외부 사용자의 유효한 이슈·PR이 5건 미만이면 기능 확장을 잠시 멈추고 설치 장벽과 필요성을 점검한다. 자체 등록, 자동화 활동, 중복은 제외한다.
-- **90일** — 실제 진단 자료가 활용된 외부 사례 3건에 못 미치거나 기존 도구가 같은 문제를 해결하면, 독립 도구 유지와 기존 프로젝트 기여 중 어느 쪽이 더 가치 있는지 다시 결정한다.
+- Repairing or executing tool calls, proxying traffic, or recording prompts and responses.
+- Ranking clients or models by a single score.
+- Submitting reports to other projects automatically.
 
-## 피드백 기록 양식
-
-| 날짜 | 공개해도 되는 출처 | 사용자 질문 | 어느 관측값이 도움이 됐나 | 수정 또는 다음 실험 |
-|---|---|---|---|---|
-
-공개 신호가 없는 경우 빈칸을 유지한다. 다운로드 수와 스타 수는 사용 경험의 보조 지표로만 본다. 공개되지 않은 모델명, 사용자 경로와 대화 내용은 이 표에 넣지 않는다.
+Suggestions belong in [GitHub Issues](CONTRIBUTING.md#report-a-problem). Include the smallest response body that shows the problem, with private values replaced.

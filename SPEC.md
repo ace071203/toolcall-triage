@@ -6,7 +6,7 @@ A developer can answer one question in each run. Does an endpoint that handles a
 
 ## Current commands
 
-Run `node src/cli.ts` followed by one of these forms.
+Run `toolcall-triage` from an installed package, or `node src/cli.ts` in a checkout, followed by one of these forms. Help and issue drafts print the form that matches how the CLI was started.
 
 | Form | Input and effect |
 |---|---|
@@ -14,20 +14,34 @@ Run `node src/cli.ts` followed by one of these forms.
 | `doctor --agent PROFILE --base-url URL --model MODEL [--runs N] [--json] [--out NEW_DIR]` | Run 1–5 comparisons of four ordered POST requests on one explicit local service. |
 | `replay FILE [--json]` | Validate an existing bundle and recompute its verdict. No HTTP or raw stream reconstruction. |
 | `report FILE` | Render an English Markdown issue draft to stdout. No posting. |
+| `clients [--json]` | Print the client matrix recorded in this release. No HTTP, SDK or Python. |
 | `--help` | List available examples and profiles. No arguments also prints help. |
+| `--version` | Print the package version. |
 
 Only `http://127.0.0.1:PORT/v1` with optional trailing slash is accepted. PORT is a decimal 1–65535 without leading zeros. MODEL is a 1–160 character local identifier beginning with an ASCII alphanumeric character. Subsequent characters may also include `_+.:/-`. No credentials or automatic discovery. A local service may itself forward data. Use a local model on an endpoint you control.
 
-A new `--out` directory receives `bundle.json` and `issue.md`. Its parent must exist. Existing folders are refused before any HTTP request. Interruption after reservation may leave a new empty directory. The normal console output is Markdown. `--json` writes the evidence document by itself.
+A new `--out` directory receives `bundle.json` and `issue.md`. Its parent must exist. Existing folders are refused before any HTTP request. Interruption after reservation may leave a new empty directory. `--json` writes the evidence document by itself.
 
-## T09 — Development comparison
+Output that is piped or redirected is Markdown and is covered by the compatibility promise, as is `--json`. When stdout is an interactive terminal, `demo`, `doctor` and `replay` print a shorter view wrapped to the window (40–100 columns) with a next step. That view is for people and may change. `NO_COLOR` disables its only color, the verdict; the verdict is always spelled out.
 
-The checkout-only command `node checks/clients/cli.ts [--json]` runs a fixed corpus against pinned consumers. This separate program does not extend the installed CLI or the `tct/1` and `tct/series-1` evidence formats. It prints Markdown or a single JSON object with `schema: "tct/clients-1"` and `rows`. There is no report import or replay for this schema.
+Invalid input prints two lines to stderr and exits 2: `Cannot run.` with a fixed reason and fix, then the help command. The text never repeats an argument, path or file content.
+
+## Client comparison
+
+Two commands print the same kind of matrix as Markdown or as one JSON object with `schema: "tct/clients-1"`.
+
+- `clients [--json]` in the installed CLI prints results saved in this release: `source: "recorded"`, with `recordedOn` and `platform`. It measures nothing.
+- `node checks/clients/cli.ts [--json]`, in a checkout only, runs a fixed corpus against the pinned clients: `source: "measured"`.
+
+Neither extends `tct/1` or `tct/series-1`, and `replay` and `report` reject this schema. Fields added since T09 are additive: `rows` keeps its shape and order, and readers must ignore keys they do not know.
 
 - Each row identifies a pinned `client`, `version`, case `id`, `kind` (control, reconstructed or synthetic), fixed input description `expected`, `expectedCalls` and `expectedFinish`. For an unverified row the version is the target, not an observed installation.
 - `observedCalls` is a bounded count or null when unavailable. `args` and `ids` compare values in fixture order: preserved, lost, changed or unknown. Arguments may also be duplicated (the same string twice) or final-snapshot (the conflicting terminal value); IDs may be absent at source or generated. `finish` shows the observed termination label, other or unknown.
-- `handling` is returned, warning, exception or not-run. `result` states the first difference: count-differs, arguments-differ, identity-differs or finish-differs, otherwise matched. Rejected means a consumer exception, not a failed network request. Unsupported is reserved for an explicitly out-of-surface adapter case; unverified means not run. A match describes field fidelity, never protocol validity. Never copy raw arguments, IDs, URLs, paths or exception messages into a row.
-- Exit 0 means the comparison ran, 3 means missing Python environments, and 2 indicates invalid usage or a harness error. Regression tests fail on a missing required observation. See [client selection, setup and results](docs/CLIENT_COMPATIBILITY.md).
+- `handling` is returned, warning, marked-invalid (the client kept the call but flagged it as invalid), exception or not-run. `result` states the first difference: count-differs, arguments-differ, identity-differs or finish-differs, otherwise matched. Rejected means a consumer exception, not a failed network request. Unsupported is reserved for an explicitly out-of-surface adapter case; unverified means not run. A match describes field fidelity, never protocol validity. Never copy raw arguments, IDs, URLs, paths or exception messages into a row.
+- `corpus` is a SHA-256 digest of the inputs. Compare two matrices only when it matches.
+- `cases` gives the validator's `wire` signal and its `category` for each input. The Markdown derives who lost information: server-malformed when the category is protocol, stream or profile; otherwise client-loss when the client differs, or consistent when it matches. An input flagged only for review, such as `DONE_ONLY`, still carries complete data, so losing it counts as client-loss.
+- `summary` counts results per client. `changes` compares two pinned versions of one client: improved, regressed, changed or unverified. A missing row is never a regression.
+- For the checkout command, exit 0 means the comparison ran, 3 means missing Python environments, and 2 indicates invalid usage or a harness error. Regression tests fail on a missing required observation. See [client selection, setup and results](docs/CLIENT_COMPATIBILITY.md).
 
 ## Profiles and controls
 

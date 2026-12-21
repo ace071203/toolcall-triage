@@ -1,0 +1,59 @@
+name: Compatibility report
+description: A client loses or changes a tool call, or a server sends one in an unexpected form
+labels: [compatibility]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One example is evidence of one behavior, not of which project is at fault. Use invented values and keep the structure.
+  - type: input
+    id: client
+    attributes:
+      label: Client and exact version
+      placeholder: Example client 1.2.3
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Server and exact version
+      description: Write "none" if you replayed a fixed body.
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Surface
+      options: [Chat Completions JSON, Chat Completions stream, Responses JSON, Responses stream]
+    validations:
+      required: true
+  - type: textarea
+    id: body
+    attributes:
+      label: Smallest response body that shows it
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did the client return?
+      description: Call count, arguments, IDs and finish reason. Say what you expected.
+    validations:
+      required: true
+  - type: dropdown
+    id: origin
+    attributes:
+      label: Where does the body come from?
+      options: [Captured and edited, Reduced from a public issue, Written by hand]
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Related public issue
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed credentials, prompts, real IDs, hosts and paths.
+          required: true

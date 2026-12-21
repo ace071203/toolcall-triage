@@ -19,7 +19,7 @@ This is a comparison of request builders, not a capture of serialized traffic.
 
 ## Synthetic and client-tested
 
-Run `npm run test:sdk` after the development install. [The comparison](../checks/sdk.test.ts) passes the same synthetic SSE body to [openai 7.80.0](https://www.npmjs.com/package/openai/v/7.80.0) via `Stream.fromSSEResponse` and to the local validator. No API client, network, credentials or agent process is involved. The SDK column reports decoded final fields, not successful dispatch.
+Run `npm run test:sdk` after the development install. [The comparison](../../checks/sdk.test.ts) passes the same synthetic SSE body to [openai 7.80.0](https://www.npmjs.com/package/openai/v/7.80.0) via `Stream.fromSSEResponse` and to the local validator. No API client, network, credentials or agent process is involved. The SDK column reports decoded final fields, not successful dispatch.
 
 | Synthetic variant | Client-tested SDK decoder | Local signal |
 |---|---|---|
