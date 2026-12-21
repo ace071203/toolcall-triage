@@ -24,6 +24,8 @@ const next: Record<Verdict, string> = {
   REPEATABLE: 'Every run failed the same way. Save the evidence with --out NEW_DIR, then draft an issue with report.',
   INTERMITTENT: 'Runs disagreed. Keep the bundle and repeat with up to --runs 5 before attributing a cause.'
 }
+const slow = 'A request ran out of time. A model that is still loading is slow at first. Run again, or allow more time with --timeout 60.'
+const timedOut = (rows: Bundle['rows']) => rows.some(r => r.code === 'TIMEOUT')
 const synthetic = 'This is a built-in synthetic example. Run doctor against your own local server to compare.'
 
 function wrap(text: string, width: number, indent = ''): string[] {
@@ -55,7 +57,7 @@ export function terminal(b: Bundle, columns?: number, paint = plain): string {
     ...b.rows.map((r, i) => '  ' + slots[i].padEnd(14) + String(r.http || '–').padStart(3) + '  ' + r.code), '',
     ...legend(b.rows.map(r => r.code), width), '',
     ...field('Finding', a.finding, width),
-    ...field('Next', b.source === 'local' ? next[a.verdict] : synthetic, width)
+    ...field('Next', b.source !== 'local' ? synthetic : timedOut(b.rows) && a.verdict !== 'FAIL' ? slow : next[a.verdict], width)
   ].join('\n').replace(/\n\n\n+/g, '\n\n') + '\n'
 }
 
@@ -70,6 +72,6 @@ export function terminalSeries(series: Series, columns?: number, paint = plain):
       '  ' + slot.padEnd(14) + String(b.http || '–').padStart(3) + '  ' + b.code.padEnd(16) + b.count + '/' + n)), '',
     ...legend(histogram.flatMap(h => h.bins.map(b => b.code)), width), '',
     ...field('Finding', 'These observations cover this comparison only. Differences do not establish sampling variance or a root cause.', width),
-    ...field('Next', next[verdict], width)
+    ...field('Next', series.runs.some(r => timedOut(r.rows)) && ['REVIEW', 'BLOCKED'].includes(verdict) ? slow : next[verdict], width)
   ].join('\n').replace(/\n\n\n+/g, '\n\n') + '\n'
 }

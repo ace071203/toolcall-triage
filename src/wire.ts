@@ -133,10 +133,15 @@ function sameItem(x: Obj, y: Obj, expectedArgs = x.arguments): boolean {
   return x.type !== 'function_call' ||
     (expectedArgs === y.arguments && ['call_id', 'name', 'namespace'].every(k => x[k] === y[k]))
 }
+function partKey(e: Obj, kind: string): string {
+  const summary = kind.startsWith('response.reasoning_summary_')
+  return [index(e.output_index), summary ? 'summary' : 'content', index(summary ? e.summary_index : e.content_index)].join()
+}
 function responseStream(p: Plan, frames: string[]): Turn {
   // All output types share one index space and one added -> done lifecycle.
   const items = new Map<number, {item: Obj, finalArgs?: string, done: boolean}>()
   const itemIds = new Set<string>()
+  const openParts = new Set<string>()
   let callCount = 0, doneOnly = 0, responseId: unknown
   let final: Turn | undefined
   for (const [position, raw] of frames.entries()) {
@@ -220,6 +225,12 @@ function responseStream(p: Plan, frames: string[]): Turn {
         if (part.item.arguments !== '' && e.arguments !== part.item.arguments) stop('STREAM_ORDER')
         part.finalArgs = e.arguments
       }
+    } else if (/^response\.(content_part|reasoning_summary_part)\.added$/.test(kind)) {
+      openParts.add(partKey(e, kind))
+    } else if (/^response\.(output_text|refusal|reasoning_text|reasoning_summary_text)\.delta$/.test(kind)) {
+      // A text delta extends a part that an earlier event opened. A pinned SDK
+      // rejects the whole stream otherwise, including its tool calls.
+      if (!openParts.has(partKey(e, kind))) stop('STREAM_ORDER')
     }
   }
   return final ?? stop('END_MISSING')

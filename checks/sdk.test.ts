@@ -102,3 +102,41 @@ test('Chat continuation fields: the validator next to the Node helper for the sa
   assert.deepEqual(await read({}, {}, {role: ''}), ['FORMAT', true])
   assert.deepEqual(await read({}, {name: null}), ['OK', false])
 })
+
+test('Responses text parts: the Node helper rejects the same unopened part as the validator', async () => {
+  // The shape comes from a live local server; see docs/LIVE_VALIDATION.md.
+  const p = plan('codex', 'control-sse', 'synthetic')
+  const envelope = {id: 'r', object: 'response', created_at: 1, model: 'synthetic'}
+  const call = {type: 'function_call', id: 'f', call_id: 'c', name: 'echo_color', arguments: '{"color":"blue"}', status: 'completed'}
+  const read = async (kind: 'reasoning' | 'message', opened: boolean) => {
+    const summary = kind === 'reasoning', text = 'x'
+    const part = summary ? {type: 'summary_text', text} : {type: 'output_text', text, annotations: []}
+    const item = summary ? {type: kind, id: 'i', summary: [part]} : {type: kind, id: 'i', role: 'assistant', status: 'completed', content: [part]}
+    const at = {item_id: 'i', output_index: 0, [summary ? 'summary_index' : 'content_index']: 0}
+    const events = [
+      {type: 'response.created', response: {...envelope, status: 'in_progress', output: []}},
+      {type: 'response.output_item.added', output_index: 0, item: {...item, [summary ? 'summary' : 'content']: []}},
+      ...(opened ? [{type: summary ? 'response.reasoning_summary_part.added' : 'response.content_part.added', ...at, part: {...part, text: ''}}] : []),
+      {type: summary ? 'response.reasoning_summary_text.delta' : 'response.output_text.delta', ...at, delta: text},
+      {type: 'response.output_item.done', output_index: 0, item},
+      {type: 'response.output_item.added', output_index: 1, item: {...call, arguments: '', status: 'in_progress'}},
+      {type: 'response.function_call_arguments.delta', output_index: 1, item_id: 'f', delta: call.arguments},
+      {type: 'response.function_call_arguments.done', output_index: 1, item_id: 'f', arguments: call.arguments},
+      {type: 'response.output_item.done', output_index: 1, item: call},
+      {type: 'response.completed', response: {...envelope, status: 'completed', output: [item, call]}}
+    ].map((e, sequence_number) => ({...e, sequence_number}))
+    const body = events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('')
+    const client = new OpenAI({apiKey: 'synthetic', baseURL: 'http://127.0.0.1:1/v1', maxRetries: 0,
+      fetch: async () => new Response(body, {headers: {'Content-Type': 'text/event-stream'}})})
+    const accepted = await client.responses.stream({model: 'synthetic', input: 'offline'}).finalResponse()
+      .then(r => r.output.some(o => o.type === 'function_call'), error => {
+        if (error instanceof OpenAI.OpenAIError) return false
+        throw error
+      })
+    return [examine(p, {status: 200, mime: 'text/event-stream', body}).code, accepted]
+  }
+  for (const kind of ['reasoning', 'message'] as const) {
+    assert.deepEqual(await read(kind, true), ['OK', true], kind)
+    assert.deepEqual(await read(kind, false), ['STREAM_ORDER', false], kind)
+  }
+})

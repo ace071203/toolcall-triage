@@ -11,7 +11,7 @@ Run `toolcall-triage` from an installed package, or `node src/cli.ts` in a check
 | Form | Input and effect |
 |---|---|
 | `demo CASE [--json] [--out NEW_DIR]` | Generate an in-memory example and run the real validators. No HTTP. |
-| `doctor --agent PROFILE --base-url URL --model MODEL [--runs N] [--json] [--out NEW_DIR]` | Run 1–5 comparisons of four ordered POST requests on one explicit local service. |
+| `doctor --agent PROFILE --base-url URL --model MODEL [--runs N] [--timeout SECONDS] [--json] [--out NEW_DIR]` | Run 1–5 comparisons of four ordered POST requests on one explicit local service. |
 | `replay FILE [--json]` | Validate an existing bundle and recompute its verdict. No HTTP or raw stream reconstruction. |
 | `report FILE` | Render an English Markdown issue draft to stdout. No posting. |
 | `clients [--json]` | Print the client matrix recorded in this release. No HTTP, SDK or Python. |
@@ -60,7 +60,7 @@ These labels name experiments. They do not establish that a specific client rele
 
 ## Observation policy
 
-- Maximum response body per request is 1 MiB. Deadline is 15 s from request creation. Requests are sequential with no retry or redirect. Four cold starts can take about a minute.
+- Maximum response body per request is 1 MiB. The deadline is 15 s from request creation, or the whole number of seconds from 1 to 600 given with `--timeout`. The deadline is not stored in the evidence; mention a changed value when you share a bundle. Requests are sequential with no retry or redirect. The first request may also have to load the model.
 - A non-200 response is classified by HTTP status before inspecting representation headers. For HTTP 200 require exactly one `Content-Type` field matching `application/json` or `text/event-stream` for the request. Compare the media type case-insensitively, ignoring parameters. Accept either no `Content-Encoding` or a single `identity` value (case-insensitive). Reject missing or conflicting media types, duplicate fields and unsupported content encodings as `200 / FORMAT` before buffering the body. Do not decompress or guess a format.
 - The client decodes UTF-8 strictly after bounded buffering. Exactly 1 MiB is allowed; an additional byte yields `0 / SIZE`. An SSE frame needs a blank line. Comments are ignored and consecutive data lines are joined. Chunk boundaries do not affect the split.
 - Chat expects one choice at index zero. Assemble tool fragments by index, concatenate argument text and check IDs. The required terminal marker is `[DONE]` after a finish reason. Ignore chunks with an empty `choices` list, such as usage or filter notices.
@@ -83,6 +83,10 @@ These labels name experiments. They do not establish that a specific client rele
 - A Responses response ID may be omitted, as in reduced fixtures. If present it must be a nonempty string, or the signal is `FORMAT`. All lifecycle events that carry one must agree. If any output item was streamed, the final output lists exactly the streamed items; an extra or missing item is `STREAM_ORDER`. The empty-summary exception from T08 still applies.
 - Header count is not limited separately from header bytes, so a late duplicate `Content-Type` cannot be hidden.
 - A reader that closes the output pipe early does not change the exit code and produces no message. Evidence files are read once, up to 8192 bytes.
+
+### T04 clarification
+
+- In a Responses stream, a delta for output text, refusal or reasoning text needs an earlier `response.content_part.added` for the same output and content index. A reasoning summary delta needs `response.reasoning_summary_part.added` for the same summary index. Otherwise the signal is `STREAM_ORDER`, because a pinned SDK rejects the stream. See [the live run](docs/LIVE_VALIDATION.md).
 
 ### T08 · terminal argument evidence
 

@@ -25,7 +25,8 @@ export function expectsPair(p: Plan): boolean {
 
 const tool = {
   name: 'echo_color',
-  description: 'Return a color for a local diagnostic. This function is never executed.',
+  // Do not say here that it never runs: a real model then declined to call it.
+  description: 'Return a color for a local diagnostic.',
   parameters: {
     type: 'object', properties: { color: { type: 'string', enum: ['blue', 'green'] } },
     additionalProperties: false, required: ['color']

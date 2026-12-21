@@ -30,7 +30,8 @@ Find out whether a tool call was malformed on the wire or lost by the client.
 Usage
   ${command} demo CASE [--json] [--out NEW_DIR]
   ${command} doctor --agent PROFILE --model MODEL
-      --base-url http://127.0.0.1:PORT/v1 [--runs 1-5] [--json] [--out NEW_DIR]
+      --base-url http://127.0.0.1:PORT/v1 [--runs 1-5] [--timeout SECONDS]
+      [--json] [--out NEW_DIR]
   ${command} replay BUNDLE [--json]
   ${command} report BUNDLE
   ${command} clients [--json]
@@ -60,13 +61,14 @@ Exit codes
   3  review or intermittent
 
 Only doctor sends requests: four sequential local POSTs per run, up to 15 s
-each. It reads no credentials and never executes a returned tool.
+each, or --timeout 1-600. A model that is still loading may need more.
+It reads no credentials and never executes a returned tool.
 Piped output is Markdown. Set NO_COLOR=1 to disable color in a terminal.`
 }
 
-async function compare(agent: Agent, model: string, port: number): Promise<Bundle> {
+async function compare(agent: Agent, model: string, port: number, timeout?: number): Promise<Bundle> {
   const rows: Bundle['rows'] = []
-  for (const slot of slots) rows.push(await probe(plan(agent, slot, model), port))
+  for (const slot of slots) rows.push(await probe(plan(agent, slot, model), port, timeout))
   return {schema: 'tct/1', source: 'local', agent, rows}
 }
 
@@ -126,7 +128,7 @@ function parse() {
   try {
     return parseArgs({ allowPositionals: true, options: {
       agent: {type: 'string'}, 'base-url': {type: 'string'}, model: {type: 'string'},
-      runs: {type: 'string', multiple: true}, version: {type: 'boolean'},
+      runs: {type: 'string', multiple: true}, timeout: {type: 'string', multiple: true}, version: {type: 'boolean'},
       json: {type:'boolean'}, out: {type:'string'}, help: {type:'boolean', short:'h'}
     } })
   } catch { refuse('An option is unknown or is missing its value.') }
@@ -139,6 +141,8 @@ async function main(): Promise<number> {
   if (!['demo', 'doctor', 'replay', 'report', 'clients'].includes(cmd)) refuse('The command must be demo, doctor, replay, report or clients.')
   if (v.runs && (cmd !== 'doctor' || v.runs.length !== 1 || !/^[1-5]$/.test(v.runs[0])))
     refuse('--runs works with doctor only and takes one whole number from 1 to 5.')
+  if (v.timeout && (cmd !== 'doctor' || v.timeout.length !== 1 || !/^[1-9][0-9]{0,2}$/.test(v.timeout[0]) || +v.timeout[0] > 600))
+    refuse('--timeout works with doctor only and takes one whole number of seconds from 1 to 600.')
   const json = v.json === true
   if (v.out !== undefined && (!v.out.trim() || !['demo','doctor'].includes(cmd)))
     refuse('--out works with demo and doctor only and needs a new folder name.')
@@ -154,9 +158,10 @@ async function main(): Promise<number> {
     catch { refuse('--base-url must be exactly http://127.0.0.1:PORT/v1. Use 127.0.0.1 instead of localhost; remote hosts are refused.') }
     const agent = v.agent as Agent
     const count = Number(v.runs?.[0] ?? '1')
+    const timeout = v.timeout && Number(v.timeout[0]) * 1000
     const out = reserveOutput(v.out)
     const runs: Bundle[] = []
-    for (let i = 0; i < count; i++) runs.push(await compare(agent, model, port))
+    for (let i = 0; i < count; i++) runs.push(await compare(agent, model, port, timeout))
     return emit(count === 1 ? runs[0] : {schema: 'tct/series-1', runs}, out, json)
   }
   if (v.model !== undefined || v.agent !== undefined || v['base-url'] !== undefined)
