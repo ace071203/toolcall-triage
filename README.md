@@ -90,6 +90,8 @@ The `opencode` profile requests an introductory sentence but checks only the str
 
 For a series, PASS and BLOCKED require unanimous results. All other combinations without a FAIL produce REVIEW.
 
+`DONE_ONLY` means the first nonempty function arguments appeared in a Responses completion event. A consumer that reads only deltas may miss them. This warrants review, not a claim that the provider is broken. Conflicting argument snapshots still fail.
+
 If HTTP 200 yields `FORMAT`, check the response headers as well as the body. Each probe expects one matching `Content-Type` and an uncompressed response. A duplicate media type or unsupported content encoding is rejected even when the body looks valid.
 
 The two requests in a pair are independent model generations. A mismatch is evidence about observed behavior. It cannot identify the component responsible without more information. The experimental profiles are narrower than full clients. No live model or installed agent has been certified.

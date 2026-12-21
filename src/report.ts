@@ -56,6 +56,8 @@ export function assess(b: Bundle) {
   else if (labels.includes('protocol'))
     finding = 'A tool call did not match the wire format. Compare the server output with the client contract.'
   else if (reject) finding = 'The control passed and a variant was rejected. Compare the payload fields accepted by the endpoint.'
+  else if (b.rows.some(x => x.code === 'DONE_ONLY'))
+    finding = 'A delta-only reader may miss these arguments. Compare the same events in the target client before diagnosing a defect.'
   else if (b.rows.some(x => x.code === 'MARKUP_ONLY'))
     finding = 'Only text markers were seen. Check the template and parser against the same generation.'
   return {verdict, exitCode, finding, control, isolated, diff} as const

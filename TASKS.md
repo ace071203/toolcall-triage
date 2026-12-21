@@ -79,3 +79,9 @@
 - [x] 실제 npm 압축 파일을 임시 폴더에 오프라인으로 설치하고 명령과 포함 파일을 검증한다.
 - [x] 메시지 완료 순서, 최종 요약의 ID 변경과 항목 누락을 추가로 검증했다. 미완료 호출은 정상 처리하지 않고 저장 및 재생에서도 보류한다.
 - [x] Windows에서 설치한 `toolcall-triage.cmd`의 데모 3개를 소스와 비교했다. [검증 기록](docs/VERIFICATION.md)을 갱신했다. T04 실모델 검증은 별개로 보류한다.
+
+## T08 · Public incident regressions
+
+- [x] Distinguish Responses arguments first seen at completion from conflicting partial streams. Keep the result uncertain, not a pass.
+- [ ] Pair historical reconstructions with passing controls, offline demos and linked source notes.
+- T04 remains deferred. These checks do not establish current live compatibility.

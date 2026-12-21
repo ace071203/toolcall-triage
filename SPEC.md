@@ -53,6 +53,12 @@ These labels name experiments. They do not establish that a specific client rele
 - A function call may be in progress when added. At item completion or in the final output, `in_progress` and `incomplete` yield `INCOMPLETE`, even if the response itself is completed. A call status of `completed` or an omitted status is supported; other explicit values yield `FORMAT`.
 - All existing evidence formats and exit codes remain unchanged. Replay assesses saved signals and cannot recompute wire details that were never stored. Rerun old experiments to apply new wire checks.
 
+### T08 · terminal argument evidence
+
+For Responses, a nonempty argument string accumulated before completion must match the final argument snapshot exactly. Do not extend a prefix, append a snapshot, or replace a conflicting delta. A mismatch is `STREAM_ORDER`. Empty fragments do not contribute bytes. If the first nonempty arguments arrive at `function_call_arguments.done` or only at `output_item.done`, compare every available snapshot for that item and check call identity, status and argument shape. Report `DONE_ONLY` (unknown, REVIEW in isolation), not OK and not proof of a broken client.
+
+Item completion and the terminal response remain required. An empty final output array is reviewable only when **all** observed items are completed, contiguous, snapshot-only calls. Inspect their terminal items without dispatching anything. Mixed omissions, partial summaries, changed IDs and conflicting arguments remain failures. These rules do not apply to Chat: concatenate fragments by tool index and require valid serialized arguments when the finish reason claims tool calls.
+
 ## Evidence contract
 
 A minimal example with a rejected variant follows. The four rows have positional meaning. Their ordinals are part of v1.

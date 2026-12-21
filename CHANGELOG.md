@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### T08 — Public incident regressions
+
+- Added `DONE_ONLY` for Responses arguments first seen at completion. Consistent terminal snapshots warrant review; partial or conflicting deltas still fail.
+
 ### T07 — Completion checks and installed CLI
 
 - Prevent unfinished Responses calls from passing. Track streamed outputs across item types and verify that completed items retain their identities in the final summary.

@@ -7,6 +7,7 @@ export const signals = {
   FORMAT: ['protocol', 'Expected a supported JSON or SSE response shape.'],
   API_ERROR: ['unknown', 'An error or failed response was returned.'],
   INCOMPLETE: ['unknown', 'The model response was explicitly cut short.'],
+  DONE_ONLY: ['unknown', 'Arguments appeared only at completion. Check whether the consumer reads final snapshots.'],
   END_MISSING: ['stream', 'The stream ended before its completion boundary.'],
   STREAM_ORDER: ['stream', 'A delta is out of sequence or disagrees with the final item.'],
   INDEX_COLLISION: ['stream', 'One tool index was assigned incompatible call identities.'],

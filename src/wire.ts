@@ -3,7 +3,7 @@ import { Signal, stop, observe, type Code, type Observation } from './signals.ts
 
 export type Packet = { status: number, mime: string, body: string }
 type Obj = Record<string, unknown>
-type Turn = { calls: Obj[], marker: boolean, finish?: unknown }
+type Turn = { calls: Obj[], marker: boolean, finish?: unknown, doneOnly?: boolean }
 
 function object(x: unknown): Obj {
   if (x === null || typeof x !== 'object' || Array.isArray(x)) stop('FORMAT')
@@ -119,16 +119,16 @@ function chatStream(frames: string[]): Turn {
   return { calls: [...parts.values()], marker: marker(content), finish }
 }
 
-function sameItem(x: Obj, y: Obj): boolean {
+function sameItem(x: Obj, y: Obj, expectedArgs = x.arguments): boolean {
   if (x.type !== y.type || x.id !== y.id) return false
   return x.type !== 'function_call' ||
-    ['call_id', 'name', 'namespace', 'arguments'].every(k => x[k] === y[k])
+    (expectedArgs === y.arguments && ['call_id', 'name', 'namespace'].every(k => x[k] === y[k]))
 }
 function responseStream(p: Plan, frames: string[]): Turn {
   // All output types share one index space and one added -> done lifecycle.
-  const items = new Map<number, {item: Obj, argsDone: boolean, done: boolean}>()
+  const items = new Map<number, {item: Obj, finalArgs?: string, done: boolean}>()
   const itemIds = new Set<string>()
-  let callCount = 0
+  let callCount = 0, doneOnly = 0
   let final: Turn | undefined
   for (const [position, raw] of frames.entries()) {
     if (raw === '[DONE]' && final && position === frames.length - 1) continue
@@ -140,11 +140,22 @@ function responseStream(p: Plan, frames: string[]): Turn {
     if (kind === 'response.completed') {
       const summary = object(e.response)
       final = jsonTurn(p, summary)
-      if (final.calls.length !== callCount) stop('STREAM_ORDER')
       const output = list(summary.output)
-      for (const [i, part] of items) {
-        if (!part.done || i >= output.length || !sameItem(part.item, object(output[i]))) stop('STREAM_ORDER')
+      // Some backends send complete item snapshots but an empty output list.
+      // Inspect those observed items only for diagnostics, never as a pass.
+      if (!output.length && doneOnly > 0 && doneOnly === items.size) {
+        for (let i = 0; i < items.size; i++) {
+          const part = items.get(i)
+          if (!part?.done) stop('STREAM_ORDER')
+          final.calls.push(part.item)
+        }
+      } else {
+        if (final.calls.length !== callCount) stop('STREAM_ORDER')
+        for (const [i, part] of items) {
+          if (!part.done || i >= output.length || !sameItem(part.item, object(output[i]))) stop('STREAM_ORDER')
+        }
       }
+      final.doneOnly = doneOnly > 0
     } else if (kind === 'response.output_item.added' || kind === 'response.output_item.done') {
       const item = object(e.item)
       const i = index(e.output_index)
@@ -162,26 +173,35 @@ function responseStream(p: Plan, frames: string[]): Turn {
           if (typeof item.arguments !== 'string') stop('ARG_TYPE')
           callCount++
         }
-        items.set(i, {item, argsDone: false, done: false})
+        items.set(i, {item, done: false})
       } else {
         const part = items.get(i)
         if (!part || part.done) stop('STREAM_ORDER')
+        let expectedArgs = part.finalArgs ?? part.item.arguments
         if (type === 'function_call') {
           checkFinalCall(item)
-          if (!part.argsDone) stop('STREAM_ORDER')
+          if (typeof item.arguments !== 'string') stop('ARG_TYPE')
+          if (part.item.arguments === '' && item.arguments !== '') {
+            // A snapshot is not a delta. Never append it to a nonempty prefix.
+            expectedArgs = part.finalArgs ?? item.arguments
+            doneOnly++
+          } else if (part.finalArgs === undefined) stop('STREAM_ORDER')
         }
-        if (!sameItem(part.item, item)) stop('STREAM_ORDER')
+        if (!sameItem(part.item, item, expectedArgs)) stop('STREAM_ORDER')
+        part.item = item
         part.done = true
       }
     } else if (kind === 'response.function_call_arguments.delta' ||
                kind === 'response.function_call_arguments.done') {
       const part = items.get(index(e.output_index))
-      if (!part || part.item.type !== 'function_call' || part.argsDone || e.item_id !== part.item.id) stop('STREAM_ORDER')
+      if (!part || part.item.type !== 'function_call' || part.done ||
+          part.finalArgs !== undefined || e.item_id !== part.item.id) stop('STREAM_ORDER')
       if (kind.endsWith('.delta')) {
         part.item.arguments = text(part.item.arguments) + text(e.delta)
       } else {
-        if (e.arguments !== part.item.arguments) stop('STREAM_ORDER')
-        part.argsDone = true
+        if (typeof e.arguments !== 'string') stop('ARG_TYPE')
+        if (part.item.arguments !== '' && e.arguments !== part.item.arguments) stop('STREAM_ORDER')
+        part.finalArgs = e.arguments
       }
     }
   }
@@ -211,6 +231,7 @@ function judge(p: Plan, t: Turn): Code {
     colors.push(args.color)
   }
   if (p.agent !== 'codex' && t.finish !== 'tool_calls') return 'FINISH'
+  if (t.doneOnly) return 'DONE_ONLY'
   const expected = expectsPair(p) ? ['blue', 'green'] : ['blue']
   return JSON.stringify(colors.sort()) === JSON.stringify(expected) ? 'OK' : 'UNEXPECTED'
 }
