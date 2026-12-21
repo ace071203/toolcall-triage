@@ -1,5 +1,7 @@
 # Review draft: distinct streamed calls sharing an index
 
+**Evidence update:** The author withdrew #16212. See the [source review](REAL_WORLD_CASES.md) for #15457 and its follow-up.
+
 **Disposition: related reports already exist. Do not open another issue.** This is a synthetic regression idea, not a reproduction against a current server. No issue, comment or pull request was submitted.
 
 ## Prior art and scope

@@ -149,6 +149,22 @@ test('demo success represents example delivery, replay returns the finding',asyn
   assert.equal(retry.code,2)
   assert.match(readFileSync(join(dir,'issue.md'),'utf8'),/FLAT_NAME/)
 })
+test('completion-only demo retains REVIEW across export, offline replay and report', async t => {
+  const out = join(folder(t), 'snapshot')
+  const run = await cli('demo','done-only','--out',out)
+  assert.equal(run.code,0)
+  assert.match(run.out,/^# REVIEW · codex · synthetic \/ done-only/)
+  const file = join(out,'bundle.json')
+  const replay = await cli('replay',file)
+  assert.equal(replay.code,3)
+  assert.equal(replay.out,run.out)
+  const draft = await cli('report',file)
+  assert.equal(draft.code,0)
+  assert.equal(draft.out,readFileSync(join(out,'issue.md'),'utf8'))
+  assert.match(draft.out,/DONE_ONLY/)
+  assert.doesNotMatch(draft.out + readFileSync(file,'utf8'),/echo_color|call_A|lab\.|response\.output_item/)
+})
+
 test('invalid input and arguments yield only a constant error message',async t=>{
   const path = join(folder(t),secret)
   writeFileSync(path,JSON.stringify({private:secret}))

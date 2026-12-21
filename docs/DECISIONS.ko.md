@@ -23,7 +23,7 @@
 |---|---|---|
 | [Ollama #18284](https://github.com/ollama/ollama/issues/18284) · [Codex #23186](https://github.com/openai/codex/issues/23186) | 네임스페이스가 합쳐지거나 요청이 거절되는 사례다. 첫 이슈는 중복으로 종료됐다. | `namespace-flat`과 `namespace-rejected`로 서로 다른 증상을 분리했다. 현재 버전의 결함으로 단정하지 않는다. |
 | [Ollama #18530](https://github.com/ollama/ollama/issues/18530) · [변경 제안 #19764](https://github.com/ollama/ollama/pull/19764) | 최초 보고의 Ollama는 0.34.2다. 0.40.16은 후속 실험에서 사용했다. | `markup-only`에서 설명문 뒤의 예시 문자열을 실제 호출로 해석하지 않는다. 특정 릴리스에서 해결됐다는 표시는 보류한다. |
-| [Ollama #16212](https://github.com/ollama/ollama/issues/16212) | 2차 보고서에서 확인하지 못했던 종료된 사례다. 여러 호출의 스트림 인덱스가 겹쳤다. | `index-conflict`에서 한 인덱스에 서로 다른 ID가 등장하는 상황을 검사한다. |
+| [Ollama #16212](https://github.com/ollama/ollama/issues/16212) | 작성자가 [잘못 등록했다고 밝혔다](https://github.com/ollama/ollama/issues/16212#issuecomment-4481072951). 독립적인 근거로 사용하지 않는다. | [T08](REAL_WORLD_CASES.md)은 [#15457](https://github.com/ollama/ollama/issues/15457)을 근거로 한 인덱스에 서로 다른 ID가 등장하는 상황을 검사한다. |
 | [llama.cpp #27966](https://github.com/ggml-org/llama.cpp/issues/27966) · [#20198](https://github.com/ggml-org/llama.cpp/issues/20198) | 서로 다른 호출이 같은 ID를 쓰거나 함수 인자가 객체로 전송된 사례다. | `reused-id`와 `object-args`를 분리했다. |
 | [CanIToolCall](https://github.com/redd34/canitoolcall) · [CompatCanary](https://github.com/CognizenOrg/compatcanary) | 기존 도구도 파서 재생, 실시간 검사, 스트리밍, CI 및 리포트 일부를 제공한다. | 전체 도구 목록을 늘리기 전에 요청 변경 한 가지가 진단에 얼마나 도움이 되는지 본다. |
 

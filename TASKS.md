@@ -80,8 +80,9 @@
 - [x] 메시지 완료 순서, 최종 요약의 ID 변경과 항목 누락을 추가로 검증했다. 미완료 호출은 정상 처리하지 않고 저장 및 재생에서도 보류한다.
 - [x] Windows에서 설치한 `toolcall-triage.cmd`의 데모 3개를 소스와 비교했다. [검증 기록](docs/VERIFICATION.md)을 갱신했다. T04 실모델 검증은 별개로 보류한다.
 
-## T08 · Public incident regressions
+## T08 · Public incident regressions · complete
 
 - [x] Distinguish Responses arguments first seen at completion from conflicting partial streams. Keep the result uncertain, not a pass.
-- [ ] Pair historical reconstructions with passing controls, offline demos and linked source notes.
+- [x] Pair [seven historical reconstructions](docs/REAL_WORLD_CASES.md) with passing controls, offline demos and linked source notes. Separate reports from synthetic tests and live captures.
+- [x] Check incomplete and conflicting arguments, valid splits, replay, reporting, the offline SDK decoder and the installed CLI. Record [Windows results](docs/VERIFICATION.md).
 - T04 remains deferred. These checks do not establish current live compatibility.

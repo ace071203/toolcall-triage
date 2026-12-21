@@ -5,6 +5,8 @@
 ### T08 — Public incident regressions
 
 - Added `DONE_ONLY` for Responses arguments first seen at completion. Consistent terminal snapshots warrant review; partial or conflicting deltas still fail.
+- Paired [seven historical reports](docs/REAL_WORLD_CASES.md) with offline controls and independent JSON/SSE reconstructions. Added `finish-stop`, `missing-id` and `done-only` demos alongside four existing examples.
+- Checked interleaved Chat fragments, incomplete arguments, parallel snapshots in the offline SDK decoder, and all three new demos through the installed CLI.
 
 ### T07 — Completion checks and installed CLI
 

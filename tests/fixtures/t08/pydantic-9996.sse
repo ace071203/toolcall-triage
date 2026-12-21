@@ -1,0 +1,15 @@
+data: {"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"i0","call_id":"call_0","name":"echo_color","arguments":""}}
+
+data: {"type":"response.function_call_arguments.done","output_index":0,"item_id":"i0","arguments":"{\"color\":\"blue\"}"}
+
+data: {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"i0","call_id":"call_0","name":"echo_color","arguments":"{\"color\":\"blue\"}"}}
+
+data: {"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","id":"i1","call_id":"call_1","name":"echo_color","arguments":""}}
+
+data: {"type":"response.function_call_arguments.done","output_index":1,"item_id":"i1","arguments":"{\"color\":\"green\"}"}
+
+data: {"type":"response.output_item.done","output_index":1,"item":{"type":"function_call","id":"i1","call_id":"call_1","name":"echo_color","arguments":"{\"color\":\"green\"}"}}
+
+data: {"type":"response.completed","response":{"status":"completed","output":[]}}
+
+: end

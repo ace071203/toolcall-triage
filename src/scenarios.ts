@@ -7,7 +7,8 @@ export const scenarios = {
   'summary-drift': 'codex', 'markup-only': 'opencode', 'wrong-color': 'opencode',
   'parallel-ok': 'chat', 'reused-id': 'chat', 'index-conflict': 'chat',
   'bad-json': 'chat', 'object-args': 'opencode', 'truncated': 'opencode',
-  'llama-reused-id': 'llama-cpp'
+  'llama-reused-id': 'llama-cpp', 'finish-stop': 'opencode',
+  'missing-id': 'opencode', 'done-only': 'codex'
 } as const satisfies Record<string, Agent>
 export type Scenario = keyof typeof scenarios
 
@@ -31,11 +32,13 @@ export function example(p: Plan, scenario: Scenario): Packet {
     const response = {status: 'completed', output: [item]}
     if (!p.stream) return json(response)
     const key = {output_index: 0, item_id: item.id}
-    const final = active === 'summary-drift' ?
-      {...response, output: [{...item, call_id: 'changed'}]} : response
+    const final = active === 'done-only' ? {...response, output: []}
+      : active === 'summary-drift' ? {...response, output: [{...item, call_id: 'changed'}]}
+      : response
+    const deltas = active === 'done-only' ? [] : [blue.slice(0, 4), blue.slice(4)]
     return sse([
       {type: 'response.output_item.added', output_index: 0, item: {...item, arguments: ''}},
-      ...[blue.slice(0, 4), blue.slice(4)].map(delta =>
+      ...deltas.map(delta =>
         ({type: 'response.function_call_arguments.delta', ...key, delta})),
       {type: 'response.function_call_arguments.done', ...key, arguments: blue},
       {type: 'response.output_item.done', output_index: 0, item},
@@ -55,6 +58,9 @@ export function example(p: Plan, scenario: Scenario): Packet {
   if (!p.stream) return json({choices: [{index: 0, message: {content, tool_calls: calls}, finish_reason}]})
   const chunk = (delta: unknown, reason: string | null = null) =>
     ({ choices: [{ index: 0, delta, finish_reason: reason }] })
+  if (active === 'missing-id') {
+    return sse([chunk({tool_calls:[{index:0,function:{arguments:blue}}]}, 'tool_calls')], true)
+  }
   const split = (tail: boolean) => calls.map((c, i) => {
     const a = c.function.arguments
     const index = active === 'index-conflict' ? 0 : i
@@ -62,5 +68,5 @@ export function example(p: Plan, scenario: Scenario): Packet {
     return {...c, index, function: { ...c.function, arguments: typeof a === 'string' ? a.slice(0, 5) : a }}
   })
   return sse([chunk({role: 'assistant', content, tool_calls: split(false)}),
-    chunk({tool_calls: split(true)}), chunk({}, finish_reason)], active !== 'truncated')
+    chunk({tool_calls: split(true)}), chunk({}, active === 'finish-stop' ? 'stop' : finish_reason)], active !== 'truncated')
 }

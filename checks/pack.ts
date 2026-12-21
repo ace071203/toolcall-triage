@@ -33,7 +33,8 @@ try {
   const windows = process.platform === 'win32'
   const shim = join('node_modules', '.bin', windows ? 'toolcall-triage.cmd' : 'toolcall-triage')
   assert(existsSync(join(root, shim)))
-  for (const scenario of ['healthy','namespace-flat','llama-reused-id']) {
+  const demos = ['healthy','namespace-flat','llama-reused-id','finish-stop','missing-id','done-only']
+  for (const scenario of demos) {
     const args = ['demo', scenario]
     const expected = execFileSync(process.execPath, ['src/cli.ts', ...args])
     const actual = windows
@@ -41,7 +42,7 @@ try {
       : execFileSync(join(root, shim), args, {cwd:root})
     assert.deepEqual(actual, expected, 'Installed demo differs: ' + scenario)
   }
-  console.log('pack check: real tarball, offline install, ' + files.length + ' files, three demos via ' + shim)
+  console.log('pack check: real tarball, offline install, ' + files.length + ' files, ' + demos.length + ' demos via ' + shim)
 } finally {
   rmSync(root, {recursive:true,force:true})
 }

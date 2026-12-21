@@ -34,6 +34,19 @@ node src/cli.ts --help
 
 Choose a new directory under an existing parent for each saved report. The CLI reserves it before the first request. An interrupted run may leave an empty directory. `report` writes a Markdown draft to stdout. `replay` recomputes the decision from the saved observations without contacting a server. The original HTTP traffic is intentionally absent. Rerun a comparison to apply new wire checks to fresh responses. Use `--json` with `doctor`, `demo` or `replay` for the evidence alone.
 
+## Reproduce a reported symptom offline
+
+The [public incident guide](docs/REAL_WORLD_CASES.md) pairs seven historical reports with passing controls. Try a wrong finish reason, missing call identity or arguments that appear only at completion:
+
+```sh
+node src/cli.ts demo finish-stop
+node src/cli.ts demo missing-id
+node src/cli.ts demo done-only
+node --test tests/public-cases.test.ts
+```
+
+The demos are synthetic. The tests also read independent JSON and SSE reconstructions, not captured traffic. Neither checks whether a current release still exhibits the symptom.
+
 ## Try a local endpoint
 
 This optional example assumes a running local endpoint on port 11434. Replace `YOUR_LOCAL_MODEL` with an installed model that supports tools. Pick a model served locally. A gateway may forward requests and incur charges.
@@ -114,7 +127,7 @@ npm run test:sdk
 npm run test:pack
 ```
 
-Type checking covers the source, tests and development checks without emitting files. The packaging check runs `npm pack --offline`. Its prepack hook compiles to the ignored `dist` directory. The check installs the archive in a temporary consumer, checks the file list and compares three demos through the installed command (`toolcall-triage.cmd` on Windows) with the source. The package remains private and nothing is published.
+Type checking covers the source, tests and development checks without emitting files. The packaging check runs `npm pack --offline`. Its prepack hook compiles to the ignored `dist` directory. The check installs the archive in a temporary consumer, checks the file list and compares six demos through the installed command (`toolcall-triage.cmd` on Windows) with the source. The package remains private and nothing is published.
 
 - [Behavior and file format](SPEC.md)
 - [Architecture and limitations](ARCHITECTURE.md)

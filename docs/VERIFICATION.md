@@ -52,6 +52,22 @@ Node 24.19.0 and npm 11.17.0 on Windows. The starting revision already included 
 
 No live model, remote CI, external issue submission or package publication was involved.
 
+## T08 · Offline incident regressions
+
+Windows, Node 24.19.0, npm 11.17.0. The starting point was T07 (`6326dcc`): 84 core tests and four offline SDK/profile tests. Two of the three new completion tests initially failed. The second round of tests exposed three missing CLI scenarios. No existing check was dropped. The [case guide](REAL_WORLD_CASES.md) lists the historical sources and what each comparison can establish.
+
+| Command | Local result |
+|---|---|
+| `npm test` | 102 passed, including loopback, seven paired reconstructions, split points and offline replay/report. |
+| `npm run test:sdk` | Five passed. The pinned Node decoder saw two finalized argument snapshots, zero argument deltas and an empty final output list in the #9996 reconstruction. |
+| `npm run typecheck` | Strict TypeScript 5.9.3 check passed separately from the Node test runner. |
+| `npm run test:pack` | Offline installation: 13 package files, no fixtures. Six Windows shim demos matched the source byte for byte. |
+| `npm run demo` | Intentional FAIL / FLAT_NAME, exit 0. The output matched T07. |
+
+Compared all 13 existing demos with T07 in both Markdown and JSON (26 identical outputs). Review also checked that a nonempty argument snapshot followed by an empty item fails with `STREAM_ORDER`, not a JSON parse error. Empty Chat arguments never pass, and an empty Responses summary cannot hide a mixture of ordinary and snapshot-only calls. A consistent completion-only stream now warrants REVIEW, not a stream-order failure.
+
+These checks used no captures, live model, agent session, remote workflow or upstream submission. They do not run the Python consumer from #9996 or verify a current provider release. T04 remains deferred.
+
 ## Original baseline boundaries
 
 No live model, actual agent session, authenticated request or vendor SDK was used. Only the minimal application-specific contract was exercised. The Node runtime did not run a TypeScript type checker. GitHub-hosted workflows and registry availability were not tested. No artifact has been submitted to an upstream project.
