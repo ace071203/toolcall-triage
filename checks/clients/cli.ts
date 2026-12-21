@@ -4,7 +4,8 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { cases, clients, compare, markdown, type Client, type Observation } from './cases.ts'
+import { cases, clients, compare, type Client, type Observation } from './cases.ts'
+import { document, markdown } from './matrix.ts'
 import { serve } from './server.ts'
 
 async function worker(port:number, pin:'before'|'after') {
@@ -25,14 +26,17 @@ async function main() {
   const args = process.argv.slice(2)
   if(args.length>1 || args.length===1 && args[0]!=='--json') throw new Error()
   const { runNode } = await import('./node.ts')
+  const { runVercel } = await import('./vercel.ts')
   const rows=await serve(async port=>[
-    ...await runNode(port),...await worker(port,'before'),...await worker(port,'after')
+    ...await runNode(port),...await worker(port,'before'),...await worker(port,'after'),
+    ...await runVercel(port)
   ])
-  console.log(args.length ? JSON.stringify({schema:'tct/clients-1',rows},null,2) : markdown(rows))
+  const doc=document(rows,cases.map(c=>({...c,body:c.body()})))
+  console.log(args.length ? JSON.stringify(doc,null,2) : markdown(doc))
   if(rows.some(r=>r.result==='unverified')) process.exitCode=3
 }
 
-main().catch(()=>{
+if(import.meta.main) main().catch(()=>{
   console.error('Client comparison failed. Check the flags, pinned development environments and loopback access.')
   process.exitCode=2
 })

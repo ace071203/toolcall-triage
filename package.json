@@ -4,18 +4,38 @@
   "private": true,
   "files": [
     "dist/cli.js",
+    "dist/clients.js",
     "dist/profiles.js",
+    "dist/recorded.json",
     "dist/report.js",
     "dist/scenarios.js",
     "dist/series.js",
     "dist/signals.js",
+    "dist/terminal.js",
     "dist/transport.js",
     "dist/wire.js",
     "SPEC.md",
     "CHANGELOG.md"
   ],
   "type": "module",
-  "description": "Compare local tool-call responses with controlled requests and produce a minimal evidence report.",
+  "description": "Find out whether a tool call was malformed on the wire or lost by the client.",
+  "license": "Apache-2.0",
+  "keywords": [
+    "tool-calling",
+    "function-calling",
+    "openai-compatible",
+    "llm",
+    "sse",
+    "debugging",
+    "compatibility",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ace071203/toolcall-triage.git"
+  },
+  "homepage": "https://github.com/ace071203/toolcall-triage#readme",
+  "bugs": "https://github.com/ace071203/toolcall-triage/issues",
   "engines": {
     "node": ">=24.12"
   },
@@ -26,13 +46,16 @@
     "test:sdk": "node --test checks/sdk.test.ts",
     "test:clients": "node --test checks/clients/*.test.ts",
     "clients": "node checks/clients/cli.ts",
+    "clients:record": "node checks/clients/record.ts",
     "demo": "node src/cli.ts demo namespace-flat",
     "triage": "node src/cli.ts",
     "build": "tsc -p tsconfig.build.json",
     "prepack": "npm run build"
   },
   "devDependencies": {
+    "@ai-sdk/openai": "4.0.143",
     "@types/node": "24.19.5",
+    "ai": "7.1.17",
     "openai": "7.80.0",
     "typescript": "5.9.3"
   },

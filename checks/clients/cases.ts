@@ -38,6 +38,9 @@ function sample(id:string, kind:Kind, protocol:Protocol, expected:string, calls:
     } else {
       const header = {id:'resp_fixture',object:'response',model:'synthetic',created_at:1}
       Object.assign(events.at(-1).response,header)
+      // Real completed items carry a status; the Vercel provider requires it.
+      for (const item of [...events.at(-1).response.output,
+        ...events.filter(e=>e.type==='response.output_item.done').map(e=>e.item)]) item.status='completed'
       events.unshift({type:'response.created',response:{...header,output:[],status:'in_progress'}})
       if (id==='full-summary') {
         events.at(-1).response.output=events.filter(e=>e.type==='response.output_item.done').map(e=>e.item)
@@ -81,11 +84,12 @@ export const cases = [
 export type Sample = typeof cases[number]
 export const clients = {
   node:['OpenAI Node','7.80.0'], python:['OpenAI Python','3.26.0'],
-  before:['Pydantic AI','2.54.0'], after:['Pydantic AI','2.55.0']
+  before:['Pydantic AI','2.54.0'], after:['Pydantic AI','2.55.0'],
+  vercel:['Vercel AI SDK','7.1.17']
 } as const
 export type Client = keyof typeof clients
 type Skip = 'unsupported' | 'unverified' | 'rejected'
-export type Observation = {calls:Pair[],finish:unknown,warning?:boolean} | Skip
+export type Observation = {calls:Pair[],finish:unknown,warning?:boolean,invalid?:boolean} | Skip
 
 function equal(a:unknown,b:unknown) {
   return a===b || (!!a && typeof a==='object' && JSON.stringify(a)===JSON.stringify(b))
@@ -109,15 +113,16 @@ export function compare(key:Client, sample:Sample, obs:Observation) {
   const args = all(1)?'preserved': !actual.length || actual.some(c=>missing(c[1]))?'lost'
     : actual.some((c,i)=>typeof calls[i]?.[1]==='string' && c[1]===String(calls[i][1]).repeat(2))?'duplicated'
     : id==='conflict' && actual.length===1 && actual[0][1]===green?'final-snapshot':'changed'
-  const finish = ['tool_call','tool_calls','completed','stop','length','content_filter'].find(f=>f===obs.finish) ?? 'other'
-  // Pydantic exposes a FinishReason, not the provider's Responses status.
-  const equivalent = client==='Pydantic AI' &&
+  const finish = ['tool_call','tool_calls','tool-calls','completed','stop','length','content_filter'].find(f=>f===obs.finish) ?? 'other'
+  // These clients expose their own finish reason, not the provider's value.
+  const equivalent = client==='Pydantic AI' ?
     ((sample.finish==='completed' && finish==='stop') || (sample.finish==='tool_calls' && finish==='tool_call'))
+    : client==='Vercel AI SDK' && finish==='tool-calls' && ['completed','tool_calls'].includes(sample.finish)
   const result = obs.calls.length!==calls.length ? 'count-differs'
     : args!=='preserved' ? 'arguments-differ'
     : ids!=='preserved' && ids!=='absent' ? 'identity-differs'
     : finish!==sample.finish && !equivalent ? 'finish-differs' : 'matched'
-  return {...base,observedCalls:actual.length,args,ids,finish,handling:obs.warning?'warning':'returned',result}
+  return {...base,observedCalls:actual.length,args,ids,finish,handling:obs.invalid?'marked-invalid':obs.warning?'warning':'returned',result}
 }
 export type Row = ReturnType<typeof compare>
 export function markdown(rows:Row[]) {
