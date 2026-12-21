@@ -30,7 +30,7 @@ body:
     id: versions
     attributes:
       label: Versions
-      description: Output of `toolcall-triage --version` and `node --version`, plus your operating system
+      description: Output of `node src/cli.ts --version` (or `toolcall-triage --version` if installed) and `node --version`, plus your operating system
     validations:
       required: true
   - type: checkboxes

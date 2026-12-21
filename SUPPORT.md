@@ -1,6 +1,6 @@
 # Support
 
-- **How do I run it?** Start with the [README](README.md) and `toolcall-triage --help`.
+- **How do I run it?** Start with the [README](README.md) and `node src/cli.ts --help`.
 - **What does this signal mean?** Read [the behavior contract](SPEC.md) and the [incident guide](docs/REAL_WORLD_CASES.md).
 - **Something is wrong or missing.** Open a GitHub issue with the matching template.
 - **It is a security problem.** Follow [SECURITY.md](SECURITY.md).

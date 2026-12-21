@@ -103,14 +103,14 @@
 
 ## T11 · Independent quality review
 
-- [ ] Claude and Codex reviewed separately. Findings and fixes are in the [verification record](VERIFICATION.md).
+- [x] Claude and Codex reviewed separately. Findings and fixes are in the [verification record](VERIFICATION.md).
 
 ## T12 · Release candidate
 
-- [ ] Version 0.1.0, changelog, release notes draft, package metadata, name lookup and [release checklist](../RELEASE_CHECKLIST.md). The package stays private and nothing was published.
+- [x] Version 0.1.0, changelog, release notes draft, package metadata, name lookup and [release checklist](../RELEASE_CHECKLIST.md). The package stays private and nothing was published.
 
 ## T13 · Community
 
-- [ ] Contribution, security, support and conduct guides, issue and pull request templates, first tasks. No private contact exists and none is claimed.
+- [x] Contribution, security, support and conduct guides, issue and pull request templates, first tasks. No private contact exists and none is claimed.
 
 The [developer handoff](HANDOFF.md) explains how to continue.

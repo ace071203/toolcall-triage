@@ -1,6 +1,6 @@
 # Developer handoff
 
-**Checkpoint: 2026-12-22.** T01–T10 are complete except the live check in T04. See [the task record](TASKS.md) for T11–T13. Run `git status -sb` and `git log -3 --oneline` before editing. Follow [the shared workflow](../../AGENTS.md#private-project-workflow) to verify the remote before pushing.
+**Checkpoint: 2026-12-22.** T01–T13 are complete except the live check in T04. Run `git status -sb` and `git log -3 --oneline` before editing. Follow [the shared workflow](../../AGENTS.md#private-project-workflow) to verify the remote before pushing.
 
 **Next work:** the owner decisions and release-day steps in the [release checklist](../RELEASE_CHECKLIST.md). Nothing here authorizes publishing. Counts in the T09 sections are historical; the latest are in the [verification record](VERIFICATION.md).
 
@@ -33,14 +33,14 @@ The earlier readiness check found no installed local candidate advertising tool 
 
 Run the [six local commands](../../CLAUDE.md#local-verification) before and after changes. Windows baseline: Node 24.19.0, npm 11.17.0, TypeScript 5.9.3 and Python 3.11.9. See [verification history](VERIFICATION.md) for earlier counts.
 
-| Check | Expected after T10 |
+| Check | Expected at 0.1.0 |
 |---|---|
-| Core | 110 passed, including disposable HTTP servers and a check of every relative document link |
+| Core | 117 tests: all pass on Linux; on Windows 116 pass and one Linux-only test is skipped |
 | Default demo | Intentional FAIL / FLAT_NAME, exit 0; `node src/cli.ts replay examples/namespace-flat/bundle.json` exits 1 |
 | TypeScript | Strict no-emit check passes independently of Node's loader |
-| SDK | Five checks pass, including decoder-level observations |
+| SDK | Six checks pass, including decoder-level observations and the Node stream helper |
 | Package | 16 installed files; six demos and the recorded matrix match source output |
-| Client lab | 10 checks pass, including a comparison of a new measurement with `src/recorded.json` |
+| Client lab | 13 checks pass on Windows, including a comparison of a new measurement with `src/recorded.json` |
 
 **Matrix rows are observations, not tests.** 75 rows: 53 matched, 10 call-count differences, six argument differences, one identity difference and five rejections. The first 60 are byte-identical to T09. This distribution is a baseline, not a target to optimize.
 
@@ -66,7 +66,7 @@ The owner redefined these phases on 2026-12-21. The earlier proposal (Vercel, La
 ### Working with two agents
 
 - Claude leads, decides and integrates. Codex implements bounded tasks and reviews independently. One agent owns a file at a time.
-- Delegate with model `gpt-6.3-astra` only. The checkout has an untracked `.codex/config.toml` that sets the model and `high` reasoning effort. This needs Codex CLI 0.177.3 or later.
+- Delegate with model `gpt-6.3-astra` only. The checkout has an untracked `.codex/config.toml` that sets the model and `high` reasoning effort. Codex CLI 0.154.0 rejected the model with ChatGPT sign-in; 0.179.0 works.
 - Update Codex from PowerShell, not Git Bash: the installer needs Windows `tar`.
 - The plugin can report completion while the Codex thread is still editing. Confirm `task_complete` in the session log before touching the same files.
 - The Codex sandbox may be unable to read the Python environments. Run the full client suite outside it.

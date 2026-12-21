@@ -4,13 +4,13 @@ For the first public release, `0.1.0`. A checked box was verified on the release
 
 ## Ready in the repository
 
-- [ ] Version, changelog and [release notes draft](RELEASE_NOTES_0.1.0.md)
-- [ ] Apache 2.0 license text and package metadata. The package has no runtime dependencies, so it redistributes no third-party code.
-- [ ] Development dependencies carry MIT, ISC, Apache-2.0, BSD-3-Clause/AFL-2.1 or similar permissive licenses. They are not shipped.
-- [ ] The real tarball installs offline into an empty project, and its commands match the checkout
-- [ ] No credential patterns or personal paths in tracked files or Git history
-- [ ] Contribution, support, security and conduct documents, and issue templates
-- [ ] `"private": true` still blocks an accidental `npm publish`
+- [x] Version, changelog and [release notes draft](RELEASE_NOTES_0.1.0.md)
+- [x] Apache 2.0 license text and package metadata. The package has no runtime dependencies, so it redistributes no third-party code.
+- [x] Development dependencies carry MIT, ISC, Apache-2.0, BSD-3-Clause/AFL-2.1 or similar permissive licenses. They are not shipped.
+- [x] The real tarball installs offline into an empty project, and its commands match the checkout
+- [x] No credential patterns or personal paths in tracked files or Git history
+- [x] Contribution, support, security and conduct documents, and issue templates
+- [x] `"private": true` still blocks an accidental `npm publish`
 
 ## Owner decisions
 
@@ -57,4 +57,22 @@ npm run --silent clients -- --json
 
 ## After release
 
-Collect feedback for 30 days before adding features. Ask people who open an issue two questions: what were you trying to find out, and which line of the output helped? Record public answers only. Stars and downloads say little about usefulness. The review points at 30, 60 and 90 days are in the [original plan](internal/ROADMAP-2026-12.ko.md) (Korean).
+### First 30 days: learn before adding features
+
+The question is whether the tool helps someone find the failing side faster. Listen where people already are, in public GitHub issues. Do not contact people directly, add telemetry or ask for private logs.
+
+| What to look at | How | What it would change |
+|---|---|---|
+| Can a new user finish the quick start? | Issues about setup, Windows, Node versions | Fix the README or error message first |
+| Which question did the output answer? | Ask reporters two things: what were you trying to find out, and which line helped? | Wording and the next-step text |
+| Wrong verdicts | Bug reports with an edited body | A paired regression case, before any new feature |
+| Missing clients or versions | Compatibility reports | Order of the [roadmap](../ROADMAP.md) |
+
+Write down each report as confirmed, not reproduced or out of scope. Stars, downloads and page views say little about usefulness. If nobody reports anything in 30 days, that is a result too: improve how the project explains itself before adding clients. Longer review points are in the [original plan](internal/ROADMAP-2026-12.ko.md) (Korean).
+
+### Regular maintenance
+
+- **When a report arrives:** check it for private data first, then reproduce it with the smallest body.
+- **About once a month:** run `npm audit`, look at releases of the pinned clients and decide whether a new version is worth measuring. Update one client at a time and record the matrix again.
+- **Every release:** run the full verification list, update the changelog and check that old `tct/1` and `tct/series-1` files still open.
+- **If maintenance stops:** say so at the top of the README and archive the repository.

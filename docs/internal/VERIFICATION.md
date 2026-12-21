@@ -112,6 +112,18 @@ Severities are ours. The 75 recorded observations did not change. The validator 
 
 Deliberately strict: a null `delta`, or an empty `finish_reason` before the last chunk, still fails although some SDKs tolerate them.
 
+## T12 and T13 · Release candidate 0.1.0
+
+| Check | Windows, Node 24.19.0 | Ubuntu on WSL 2, Node 24.22.0 |
+|---|---|---|
+| `npm test` | 116 passed, one Linux-only test skipped | 117 passed |
+| `npm run typecheck`, `npm run demo` | Passed | Passed |
+| `npm run test:sdk` | Six passed | Six passed |
+| `npm run test:pack` | Offline install of the real tarball, 16 files | Same |
+| `npm run test:clients` | 13 passed, 75 observations | Not run: no Python environments |
+
+The issue forms parse as YAML with unique field IDs; GitHub itself has not rendered them. The npm registry returned 404 for `toolcall-triage` on 2026-12-22. The manual workflow was read, not run. macOS, a live model and a full agent session remain untested. The package is still `private`, and nothing was published, tagged or submitted elsewhere.
+
 ## Original baseline boundaries
 
 No live model, actual agent session, authenticated request or vendor SDK was used. Only the minimal application-specific contract was exercised. The Node runtime did not run a TypeScript type checker. GitHub-hosted workflows and registry availability were not tested. No artifact has been submitted to an upstream project.
