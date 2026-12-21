@@ -3,7 +3,7 @@ import { Signal, stop, observe, type Code, type Observation } from './signals.ts
 
 export type Packet = { status: number, mime: string, body: string }
 type Obj = Record<string, unknown>
-type Turn = { calls: Obj[], marker: boolean, finish?: unknown, doneOnly?: boolean }
+type Turn = { calls: Obj[], marker: boolean, finish?: unknown, doneOnly?: boolean, untyped?: boolean }
 
 function object(x: unknown): Obj {
   if (x === null || typeof x !== 'object' || Array.isArray(x)) stop('FORMAT')
@@ -24,6 +24,9 @@ function text(x: unknown): string {
   if (typeof x !== 'string') stop('FORMAT')
   return x
 }
+// Several servers repeat identity fields as empty strings in later deltas.
+function given(x: unknown): boolean { return x != null && x !== '' }
+function checkRole(x: unknown) { if (given(x) && x !== 'assistant') stop('FORMAT') }
 function marker(x: unknown): boolean {
   return typeof x === 'string' && /<(?:tool_call>|function=)/i.test(x)
 }
@@ -54,6 +57,7 @@ function jsonTurn(p: Plan, data: Obj): Turn {
   const choices = list(data.choices).map(object)
   if (choices.length !== 1 || choices[0].index !== 0) stop('FORMAT')
   const msg = object(choices[0].message)
+  checkRole(msg.role)
   return { calls: list(msg.tool_calls ?? []).map(x => chatCall(object(x))),
     marker: marker(msg.content), finish: choices[0].finish_reason }
 }
@@ -86,23 +90,27 @@ function chatStream(frames: string[]): Turn {
     const data = parse(raw)
     if (data.error) stop('API_ERROR')
     const choices = list(data.choices)
-    if (!choices.length && data.usage) continue
+    if (!choices.length) continue
     if (choices.length !== 1) stop('FORMAT')
     const choice = object(choices[0])
     if (choice.index !== 0) stop('FORMAT')
     if (finish != null) stop('STREAM_ORDER')
     const d = object(choice.delta)
+    checkRole(d.role)
     if (d.content != null) content += text(d.content)
     for (const item of list(d.tool_calls ?? [])) {
       const t = object(item), key = index(t.index)
       const part: Obj = parts.get(key) ?? { arguments: '' }
-      if (t.type != null && t.type !== 'function') stop('FORMAT')
-      if (t.id != null) {
+      if (given(t.type)) {
+        if (t.type !== 'function') stop('FORMAT')
+        part.type = t.type
+      }
+      if (given(t.id)) {
         if (part.call_id !== undefined && part.call_id !== t.id) stop('INDEX_COLLISION')
         part.call_id = t.id
       }
       const f = object(t.function ?? {})
-      if (f.name != null) {
+      if (given(f.name)) {
         if (part.name !== undefined && part.name !== f.name) stop('INDEX_COLLISION')
         part.name = f.name
       }
@@ -116,7 +124,8 @@ function chatStream(frames: string[]): Turn {
   }
   if (!terminated || finish == null) stop('END_MISSING')
   for (let i = 0; i < parts.size; i++) if (!parts.has(i)) stop('STREAM_ORDER')
-  return { calls: [...parts.values()], marker: marker(content), finish }
+  const calls = [...parts.values()]
+  return { calls, marker: marker(content), finish, untyped: calls.some(c => !c.type) }
 }
 
 function sameItem(x: Obj, y: Obj, expectedArgs = x.arguments): boolean {
@@ -128,7 +137,7 @@ function responseStream(p: Plan, frames: string[]): Turn {
   // All output types share one index space and one added -> done lifecycle.
   const items = new Map<number, {item: Obj, finalArgs?: string, done: boolean}>()
   const itemIds = new Set<string>()
-  let callCount = 0, doneOnly = 0
+  let callCount = 0, doneOnly = 0, responseId: unknown
   let final: Turn | undefined
   for (const [position, raw] of frames.entries()) {
     if (raw === '[DONE]' && final && position === frames.length - 1) continue
@@ -137,6 +146,13 @@ function responseStream(p: Plan, frames: string[]): Turn {
     const kind = text(e.type)
     if (kind === 'error' || kind === 'response.failed') stop('API_ERROR')
     if (kind === 'response.incomplete') stop('INCOMPLETE')
+    if (e.response !== undefined) {
+      const {id} = object(e.response)
+      if (given(id)) {
+        if (responseId !== undefined && responseId !== id) stop('STREAM_ORDER')
+        responseId = id
+      }
+    }
     if (kind === 'response.completed') {
       const summary = object(e.response)
       final = jsonTurn(p, summary)
@@ -150,7 +166,7 @@ function responseStream(p: Plan, frames: string[]): Turn {
           final.calls.push(part.item)
         }
       } else {
-        if (final.calls.length !== callCount) stop('STREAM_ORDER')
+        if (final.calls.length !== callCount || (items.size && output.length !== items.size)) stop('STREAM_ORDER')
         for (const [i, part] of items) {
           if (!part.done || i >= output.length || !sameItem(part.item, object(output[i]))) stop('STREAM_ORDER')
         }
@@ -231,6 +247,7 @@ function judge(p: Plan, t: Turn): Code {
     colors.push(args.color)
   }
   if (p.agent !== 'codex' && t.finish !== 'tool_calls') return 'FINISH'
+  if (t.untyped) return 'FORMAT'
   if (t.doneOnly) return 'DONE_ONLY'
   const expected = expectsPair(p) ? ['blue', 'green'] : ['blue']
   return JSON.stringify(colors.sort()) === JSON.stringify(expected) ? 'OK' : 'UNEXPECTED'

@@ -82,6 +82,28 @@ Windows, Node 24.19.0, npm 11.17.0, Python 3.11.9. Baseline `2c493d8` passed 102
 
 Review found that literal finish-label comparisons would flag normal Pydantic mappings. We retained the original labels and compared their equivalents. An additional control changed only the summary in the completion-only reconstruction. A request-count check rejects fabricated rows, and the public renderer rejects unknown worker statuses. No upstream SDK was changed. Vercel AI SDK and LangChain were source reviews only. T04 remains deferred; no live inference, remote CI or publication.
 
+## T11 · Pre-publication review
+
+Claude and Codex (`gpt-6.3-astra`) reviewed commit `1919277` separately. Codex changed no files. Every finding was reproduced or traced in code before the fix. Regression tests were written first in [t11.test.ts](../../tests/t11.test.ts) and the lab tests.
+
+| Severity | Finding | Found by | Fix |
+|---|---|---|---|
+| High | An empty server summary was reported as client loss | Codex | `server-ambiguous` when the client returns zero calls |
+| High | Untyped calls, a wrong role, mixed response IDs and extra summary items passed | Codex | Stricter checks |
+| High | A closed output pipe printed a stack with local paths | Both | Stream error handler |
+| High | Empty `id` or `name` in later deltas was reported as `INDEX_COLLISION`; the OpenAI Node SDK rebuilt the call | Claude | Treated as omitted |
+| Medium | A chunk with no choices was `FORMAT` | Claude | Ignored |
+| Medium | Startup proxy settings could route lab traffic to a proxy | Codex | Refused before connecting |
+| Medium | `--out` could reserve one folder and write to another on POSIX | Codex | Resolve once after creation |
+| Low | Evidence size was checked before, not during, the read | Codex | One bounded read |
+| Low | More than 2000 headers could hide a duplicate `Content-Type` | Codex | No count limit; the byte limit remains |
+| Low | Vercel argument formatting could look like a loss; no recorded row was affected | Codex | Compare values |
+| Low | The corpus was read again after measuring | Codex | One snapshot |
+
+Severities are ours. The 75 recorded observations did not change. The validator processed 96,000 mutated bodies without a crash, and 1 MiB hostile bodies finished within 100 ms. `npm audit` reported no known vulnerability on 2026-12-22, and all 36 development packages carry permissive licenses with no install scripts. Tracked files and Git history contained no credential pattern.
+
+Deliberately strict: a null `delta`, or an empty `finish_reason` before the last chunk, still fails although some SDKs tolerate them.
+
 ## Original baseline boundaries
 
 No live model, actual agent session, authenticated request or vendor SDK was used. Only the minimal application-specific contract was exercised. The Node runtime did not run a TypeScript type checker. GitHub-hosted workflows and registry availability were not tested. No artifact has been submitted to an upstream project.

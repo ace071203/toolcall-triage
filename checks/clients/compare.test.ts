@@ -40,14 +40,19 @@ test('enveloped corpus: wire signals, attribution and digest are independent of 
     'pass','pass','pass','pass','stream','protocol','protocol','protocol',
     'protocol','protocol','unknown','pass','unknown','unknown','stream'
   ])
-  assert.equal(attribution(doc.cases[0].category,doc.rows[0]),'consistent')
-  assert.equal(attribution(doc.cases[10].category,doc.rows[10]),'client-loss')
-  assert.equal(attribution(doc.cases[4].category,doc.rows[4]),'server-malformed')
-  assert.equal(attribution('protocol',doc.rows[10]),'server-malformed')
-  assert.equal(attribution('profile',doc.rows[0]),'server-malformed')
-  assert.equal(attribution('stream',undefined),'not-run')
+  assert.equal(attribution(doc.cases[0],doc.rows[0]),'consistent')
+  // No calls repeats the server's empty summary. Calls without arguments match nothing it sent.
+  assert.deepEqual(doc.cases.filter(c=>c.emptySummary).map(c=>c.id),['pydantic-9996','item-only'])
+  const bare=compare('before',cases[10],{calls:cases[10].calls.map(([id])=>[id,'']),finish:'completed'})
+  assert.equal(attribution(doc.cases[10],doc.rows[10]),'server-ambiguous')
+  assert.equal(attribution(doc.cases[10],bare),'client-loss')
+  assert.equal(attribution(doc.cases[12],compare('node',cases[12],{calls:[],finish:'completed'})),'client-loss')
+  assert.equal(attribution(doc.cases[4],doc.rows[4]),'server-malformed')
+  assert.equal(attribution({category:'protocol',emptySummary:false},doc.rows[10]),'server-malformed')
+  assert.equal(attribution({category:'profile',emptySummary:false},doc.rows[0]),'server-malformed')
+  assert.equal(attribution({category:'stream',emptySummary:false},undefined),'not-run')
   for (const status of ['unverified','unsupported'] as const)
-    assert.equal(attribution('protocol',compare('node',cases[0],status)),'not-run')
+    assert.equal(attribution({category:'protocol',emptySummary:false},compare('node',cases[0],status)),'not-run')
   assert.match(doc.corpus,/^[a-f0-9]{64}$/)
   assert.equal(doc.corpus,document([],fixtures()).corpus)
   for (const field of ['id','protocol','body'] as const) {
@@ -104,7 +109,7 @@ test('synthetic matrix: only the paired client changes, with stable controls and
   const table=markdown(doc)
   assert.equal(table,markdown(JSON.parse(JSON.stringify(doc))))
   assert.ok(table.startsWith(observations(rows)+'\n\n'))
-  assert.ok(table.includes('| pydantic-9996 | DONE_ONLY | consistent | consistent | client-loss | consistent | consistent |'))
+  assert.ok(table.includes('| pydantic-9996 | DONE_ONLY | consistent | consistent | server-ambiguous | consistent | consistent |'))
   assert.doesNotMatch(table.slice(observations(rows).length),forbidden)
 })
 
@@ -127,9 +132,12 @@ test('cross-client CLI: pinned consumers preserve controls and reproduce the #99
   assert.match(doc.corpus,/^[a-f0-9]{64}$/)
   const repeat:Document=JSON.parse(execFileSync(process.execPath,['checks/clients/cli.ts','--json'],{encoding:'utf8'}))
   assert.equal(doc.corpus,repeat.corpus)
-  assert.equal(attribution(doc.cases[0].category,rows[0]),'consistent')
-  assert.equal(attribution(doc.cases[10].category,rows.find(r=>r.client==='OpenAI Node' && r.id==='pydantic-9996')),'client-loss')
-  assert.equal(attribution(doc.cases[4].category,rows[4]),'server-malformed')
+  assert.equal(attribution(doc.cases[0],rows[0]),'consistent')
+  const blame=(index:number,version:string)=>attribution(doc.cases[index],rows.find(r=>r.version===version && r.id===cases[index].id))
+  assert.deepEqual(['7.80.0','3.26.0','2.54.0','2.55.0','7.1.17'].map(v=>blame(10,v)),
+    ['server-ambiguous','server-ambiguous','client-loss','consistent','consistent'])
+  assert.equal(blame(12,'2.54.0'),'client-loss')
+  assert.equal(attribution(doc.cases[4],rows[4]),'server-malformed')
   assert.deepEqual(doc.changes.map(c=>[c.id,c.direction]),[
     ['pydantic-9996','improved'],['full-summary','improved'],['item-only','improved'],['conflict','changed']
   ])
@@ -217,6 +225,6 @@ test('absent environments are unverified, not rejection, with no path or credent
   const bad=spawnSync(process.execPath,['checks/clients/cli.ts',dir],{env,encoding:'utf8'})
   assert.equal(bad.status,2)
   assert.equal(bad.stdout,'')
-  assert.equal(bad.stderr,'Client comparison failed. Check the flags, pinned development environments and loopback access.\n')
+  assert.equal(bad.stderr,'Client comparison failed. Check the flags, pinned development environments, proxy settings and loopback access.\n')
   assert.doesNotMatch(bad.stderr,/private-path|sk-test-marker/)
 })

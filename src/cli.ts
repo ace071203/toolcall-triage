@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { closeSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { agents, slots, plan, type Agent } from './profiles.ts'
@@ -70,10 +70,15 @@ async function compare(agent: Agent, model: string, port: number): Promise<Bundl
   return {schema: 'tct/1', source: 'local', agent, rows}
 }
 
-function reserveOutput(out?: string) {
+function reserveOutput(out?: string): string | undefined {
   // Refuse an existing or unreachable destination before any inference.
   if (out === undefined) return
-  try { mkdirSync(out, { mode: 0o700 }) } catch (error) {
+  try {
+    mkdirSync(out, { mode: 0o700 })
+    // Write to the folder just created, even when the path has a link before '..'.
+    // Only the native call lets the system resolve the link first.
+    return realpathSync.native(out)
+  } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     refuse(code === 'EEXIST' ? 'The --out folder already exists. Choose a new name; nothing is overwritten.'
       : code === 'ENOENT' ? 'The parent of the --out folder does not exist. Create it first.'
@@ -98,9 +103,18 @@ function emit(input: unknown, out: string | undefined, json: boolean, issue = fa
 function readEvidence(file: string): unknown {
   let text: string
   try {
-    const stat = lstatSync(file)
-    if (!stat.isFile() || stat.size > 8192) refuse('Evidence must be a regular file of at most 8192 bytes. Pass the bundle.json itself.')
-    text = readFileSync(file, 'utf8')
+    const wrong = 'Evidence must be a regular file of at most 8192 bytes. Pass the bundle.json itself.'
+    if (!lstatSync(file).isFile()) refuse(wrong)
+    const fd = openSync(file, 'r')
+    try {
+      // Bound the read itself. The file can change after a size check.
+      const buffer = Buffer.alloc(8193)
+      let bytes = 0, count = 0
+      if (!fstatSync(fd).isFile()) refuse(wrong)
+      do { count = readSync(fd, buffer, bytes, buffer.length - bytes, null); bytes += count } while (count && bytes < buffer.length)
+      if (bytes === buffer.length) refuse(wrong)
+      text = buffer.toString('utf8', 0, bytes)
+    } finally { closeSync(fd) }
   } catch (error) {
     if (error instanceof Usage) throw error
     refuse('The evidence file could not be read. Check the path to bundle.json.')
@@ -140,10 +154,10 @@ async function main(): Promise<number> {
     catch { refuse('--base-url must be exactly http://127.0.0.1:PORT/v1. Use 127.0.0.1 instead of localhost; remote hosts are refused.') }
     const agent = v.agent as Agent
     const count = Number(v.runs?.[0] ?? '1')
-    reserveOutput(v.out)
+    const out = reserveOutput(v.out)
     const runs: Bundle[] = []
     for (let i = 0; i < count; i++) runs.push(await compare(agent, model, port))
-    return emit(count === 1 ? runs[0] : {schema: 'tct/series-1', runs}, v.out, json)
+    return emit(count === 1 ? runs[0] : {schema: 'tct/series-1', runs}, out, json)
   }
   if (v.model !== undefined || v.agent !== undefined || v['base-url'] !== undefined)
     refuse('--agent, --base-url and --model work with doctor only.')
@@ -156,17 +170,27 @@ async function main(): Promise<number> {
   if (cmd === 'demo') {
     if (!Object.hasOwn(scenarios, arg)) refuse('That demo case does not exist. Case names are listed in the help.')
     const scenario = arg as Scenario, agent = scenarios[scenario]
-    reserveOutput(v.out)
+    const out = reserveOutput(v.out)
     const rows = slots.map(slot => {
       const p = plan(agent, slot, 'example')
       return examine(p, example(p, scenario))
     })
-    emit({schema: 'tct/1', source: scenario, agent, rows}, v.out, json)
+    emit({schema: 'tct/1', source: scenario, agent, rows}, out, json)
     return 0
   }
   if (cmd === 'report' && json) refuse('report prints Markdown only. Use replay with --json for the evidence.')
   return emit(readEvidence(arg), undefined, json, cmd === 'report')
 }
+// A reader such as `head` may close the pipe early. That is not a failure, and
+// an unhandled stream error would print local paths.
+let unwritten = false
+process.stderr.on('error', () => {})
+process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code === 'EPIPE' || unwritten) return
+  unwritten = true
+  console.error('The output could not be written.')
+  process.exitCode = 2
+})
 try {
   process.exitCode = await main()
 } catch (error) {

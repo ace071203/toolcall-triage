@@ -1137,105 +1137,120 @@
    "kind": "control",
    "protocol": "chat",
    "wire": "OK",
-   "category": "pass"
+   "category": "pass",
+   "emptySummary": false
   },
   {
    "id": "control-pair",
    "kind": "control",
    "protocol": "chat",
    "wire": "OK",
-   "category": "pass"
+   "category": "pass",
+   "emptySummary": false
   },
   {
    "id": "control-json",
    "kind": "control",
    "protocol": "json",
    "wire": "OK",
-   "category": "pass"
+   "category": "pass",
+   "emptySummary": false
   },
   {
    "id": "control-responses",
    "kind": "control",
    "protocol": "responses",
    "wire": "OK",
-   "category": "pass"
+   "category": "pass",
+   "emptySummary": false
   },
   {
    "id": "ollama-15457",
    "kind": "reconstructed",
    "protocol": "chat",
    "wire": "INDEX_COLLISION",
-   "category": "stream"
+   "category": "stream",
+   "emptySummary": false
   },
   {
    "id": "llama-27966",
    "kind": "reconstructed",
    "protocol": "chat",
    "wire": "DUPLICATE_ID",
-   "category": "protocol"
+   "category": "protocol",
+   "emptySummary": false
   },
   {
    "id": "litellm-35663",
    "kind": "reconstructed",
    "protocol": "chat",
    "wire": "FINISH",
-   "category": "protocol"
+   "category": "protocol",
+   "emptySummary": false
   },
   {
    "id": "vllm-53269",
    "kind": "reconstructed",
    "protocol": "chat",
    "wire": "ARG_JSON",
-   "category": "protocol"
+   "category": "protocol",
+   "emptySummary": false
   },
   {
    "id": "vllm-31437",
    "kind": "reconstructed",
    "protocol": "chat",
    "wire": "MISSING_ID",
-   "category": "protocol"
+   "category": "protocol",
+   "emptySummary": false
   },
   {
    "id": "llama-20198",
    "kind": "reconstructed",
    "protocol": "json",
    "wire": "ARG_TYPE",
-   "category": "protocol"
+   "category": "protocol",
+   "emptySummary": false
   },
   {
    "id": "pydantic-9996",
    "kind": "reconstructed",
    "protocol": "responses",
    "wire": "DONE_ONLY",
-   "category": "unknown"
+   "category": "unknown",
+   "emptySummary": true
   },
   {
    "id": "interleaved",
    "kind": "synthetic",
    "protocol": "chat",
    "wire": "OK",
-   "category": "pass"
+   "category": "pass",
+   "emptySummary": false
   },
   {
    "id": "full-summary",
    "kind": "synthetic",
    "protocol": "responses",
    "wire": "DONE_ONLY",
-   "category": "unknown"
+   "category": "unknown",
+   "emptySummary": false
   },
   {
    "id": "item-only",
    "kind": "synthetic",
    "protocol": "responses",
    "wire": "DONE_ONLY",
-   "category": "unknown"
+   "category": "unknown",
+   "emptySummary": true
   },
   {
    "id": "conflict",
    "kind": "synthetic",
    "protocol": "responses",
    "wire": "STREAM_ORDER",
-   "category": "stream"
+   "category": "stream",
+   "emptySummary": false
   }
  ],
  "summary": [

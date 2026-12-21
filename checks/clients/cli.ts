@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { cases, clients, compare, type Client, type Observation } from './cases.ts'
 import { document, markdown } from './matrix.ts'
-import { serve } from './server.ts'
+import { serve, type Fixture } from './server.ts'
 
 async function worker(port:number, pin:'before'|'after') {
   const root = process.env.TCT_CLIENT_ENVS ??
@@ -27,16 +27,17 @@ async function main() {
   if(args.length>1 || args.length===1 && args[0]!=='--json') throw new Error()
   const { runNode } = await import('./node.ts')
   const { runVercel } = await import('./vercel.ts')
-  const rows=await serve(async port=>[
+  let served:Fixture[]=[]
+  const rows=await serve(async (port,fixtures)=>(served=fixtures,[
     ...await runNode(port),...await worker(port,'before'),...await worker(port,'after'),
     ...await runVercel(port)
-  ])
-  const doc=document(rows,cases.map(c=>({...c,body:c.body()})))
+  ]))
+  const doc=document(rows,served)
   console.log(args.length ? JSON.stringify(doc,null,2) : markdown(doc))
   if(rows.some(r=>r.result==='unverified')) process.exitCode=3
 }
 
 if(import.meta.main) main().catch(()=>{
-  console.error('Client comparison failed. Check the flags, pinned development environments and loopback access.')
+  console.error('Client comparison failed. Check the flags, pinned development environments, proxy settings and loopback access.')
   process.exitCode=2
 })

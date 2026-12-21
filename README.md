@@ -44,12 +44,15 @@ The simple request works, the harder one does not, and JSON and streaming agree.
 
 | Client | Calls returned | Arguments |
 |---|---|---|
-| OpenAI Node 7.80.0, OpenAI Python 3.26.0 | 0 of 2 | lost |
+| OpenAI Node 7.80.0, OpenAI Python 3.26.0 | 0 of 2 | – |
 | Pydantic AI 2.54.0 | 2 of 2 | **lost** |
 | Pydantic AI 2.55.0 | 2 of 2 | kept |
 | Vercel AI SDK 7.1.17 | 2 of 2 | kept |
 
-Every setup answered without an error. Only comparing the returned calls shows the loss, and that 2.55.0 fixed it for this input.
+Every setup answered without an error. Only comparing the returned calls shows what happened:
+
+- **The server contradicted itself.** It completed two calls and then sent an empty final summary. The OpenAI helpers return that summary, so the lab reports them as `server-ambiguous` and does not blame them.
+- **Pydantic AI 2.54.0 lost the arguments**, even when we filled in the summary. 2.55.0 keeps them for the same bytes.
 
 See all 15 inputs offline with `node src/cli.ts clients`:
 

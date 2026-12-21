@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { isDeepStrictEqual } from 'node:util'
 import { AISDKError, APICallError, generateText, jsonSchema, streamText, tool } from 'ai'
 import { createOpenAI } from '@ai-sdk/openai'
 import { cases, compare, clients, type Observation, type Sample } from './cases.ts'
@@ -12,6 +13,15 @@ const tools = {echo_color:tool({inputSchema:jsonSchema({
 // A parse or validation error on HTTP 200 is a client decision. Anything else is ours.
 function rejected(error:unknown) {
   return APICallError.isInstance(error) ? error.statusCode===200 : AISDKError.isInstance(error)
+}
+
+// The SDK returns a parsed value. Compare values, then report the original text.
+export function original(sample:Sample,input:unknown) {
+  if(typeof input==='string') return input
+  const same=(text:unknown)=>{
+    try { return isDeepStrictEqual(JSON.parse(String(text)),input) } catch { return false }
+  }
+  return sample.calls.find(([,text])=>same(text))?.[1] ?? JSON.stringify(input)
 }
 
 async function consume(sample:Sample,port:number): Promise<Observation> {
@@ -30,7 +40,7 @@ async function consume(sample:Sample,port:number): Promise<Observation> {
       result={toolCalls:await stream.toolCalls,finishReason:await stream.finishReason}
     }
     // Accepted input is already parsed; rejected input stays a raw string.
-    return {calls:result.toolCalls.map(c=>[c.toolCallId,typeof c.input==='string'?c.input:JSON.stringify(c.input)]),
+    return {calls:result.toolCalls.map(c=>[c.toolCallId,original(sample,c.input)]),
       finish:result.finishReason,invalid:result.toolCalls.some(c=>c.invalid)}
   } catch(error) {
     if(rejected(error)) return 'rejected'

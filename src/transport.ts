@@ -33,6 +33,9 @@ export function probe(p: Plan, port: number, timeout = 15_000): Promise<Observat
         Accept: expectedMediaType(p), 'Accept-Encoding': 'identity'
       }
     })
+    // Node drops fields after 2000 headers, which could hide a duplicate. The
+    // header byte limit still applies.
+    req.maxHeadersCount = 0
     const timer = setTimeout(() => finish(observe(0, 'TIMEOUT')), timeout)
     function finish(row: Observation) {
       if (settled) return

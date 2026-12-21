@@ -16,7 +16,16 @@
 - An installed package prints `toolcall-triage` in help and issue drafts instead of the checkout command.
 - Public documentation is in English. Development records moved to [docs/internal](docs/internal/TASKS.md).
 
-Piped output, `--json`, `tct/1` and `tct/series-1` are unchanged.
+### Fixed
+
+- Chat streams that repeat `id`, `type` or `name` as an empty string, or send a chunk with no choices, no longer fail. Real SDKs accept them.
+- Chat streams without a function type, with a wrong role, and Responses streams that mix two response IDs or add items only in the summary no longer pass.
+- Closing the output pipe early no longer prints a stack trace with local paths.
+- `--out` always writes to the folder it created, also through a linked parent. Evidence files are read once with a fixed limit.
+- Many response headers can no longer hide a second `Content-Type`.
+- The client lab refuses startup proxy settings, serves and describes the same bytes, and does not blame a client for repeating an empty server summary.
+
+Rerun saved experiments to apply the new checks. `tct/1`, `tct/series-1`, piped output of existing demos and `--json` keep their format.
 
 ## Development history
 

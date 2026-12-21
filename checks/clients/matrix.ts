@@ -2,30 +2,39 @@ import { createHash } from 'node:crypto'
 import { plan } from '../../src/profiles.ts'
 import { signals, type Code } from '../../src/signals.ts'
 import { examine, expectedMediaType } from '../../src/wire.ts'
-import { clients, markdown as observations, type Row, type Sample } from './cases.ts'
+import { clients, markdown as observations, type Row } from './cases.ts'
+import type { Fixture } from './server.ts'
 
-type Fixture = Omit<Sample,'body'> & {body:string}
-type Category = typeof signals[Code][0]
 const fields = ['observedCalls','args','ids','finish','handling','result'] as const
 type Side = Pick<Row,typeof fields[number]>
 
-function inspect({id,kind,protocol,calls,body}:Fixture) {
+// Complete items followed by an empty final output: the server contradicts itself.
+function hasEmptySummary({body}:Fixture) {
+  const last=JSON.parse(body.trimEnd().split('\n\n').at(-1)!.slice('data: '.length))
+  return last.response.output.length===0
+}
+
+function inspect(fixture:Fixture) {
+  const {id,kind,protocol,calls,body}=fixture
   const chat = calls.length===1 ? 'opencode' : id==='llama-27966' ? 'llama-cpp' : 'chat'
   const p = protocol==='responses' ? plan('codex','control-sse','synthetic')
     : protocol==='json' ? plan('opencode','variant-json','synthetic')
     : plan(chat,'variant-sse','synthetic')
   const {code:wire}=examine(p,{status:200,mime:expectedMediaType(p),body})
-  return {id,kind,protocol,wire,category:signals[wire][0]}
+  return {id,kind,protocol,wire,category:signals[wire][0],emptySummary:wire==='DONE_ONLY' && hasEmptySummary(fixture)}
 }
 
 function notRun(row:Side|undefined) {
   return !row || row.result==='unverified' || row.result==='unsupported'
 }
 
-export function attribution(category:Category,row:Row|undefined) {
+type Case = Pick<ReturnType<typeof inspect>,'category'|'emptySummary'>
+export function attribution({category,emptySummary}:Case,row:Row|undefined) {
   if(notRun(row)) return 'not-run'
   if(['protocol','stream','profile'].includes(category)) return 'server-malformed'
-  return row?.result==='matched' ? 'consistent' : 'client-loss'
+  if(row?.result==='matched') return 'consistent'
+  // Zero calls is exactly what the empty summary says. Do not blame the client.
+  return emptySummary && row?.observedCalls===0 ? 'server-ambiguous' : 'client-loss'
 }
 
 function snapshot(row:Row|undefined):Side {
@@ -84,7 +93,7 @@ export function markdown(doc:Document) {
   const side=(s:Side)=>fields.map(k=>s[k]??'-').join(' / ')
   return [observations(rows),'## Wire signal and attribution','Corpus (SHA-256): '+corpus,
     table(['Case','Wire signal',...summary.map(s=>s.client+' '+s.version)],
-      cases.map(c=>[c.id,c.wire,...summary.map(s=>attribution(c.category,find(rows,s,c.id)))])),
+      cases.map(c=>[c.id,c.wire,...summary.map(s=>attribution(c,find(rows,s,c.id)))])),
     '## Summary',
     table(['Client','Version','Result counts'],summary.map(s=>[s.client,s.version,
       Object.entries(s.counts).map(([result,count])=>result+': '+count).join(', ')])),
