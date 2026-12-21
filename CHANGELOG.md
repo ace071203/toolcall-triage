@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### T09 — Cross-client observations
+
+- Added a development-only loopback comparison using OpenAI Node 7.80.0 finalizers. Reused seven historical cases and four controls; added synthetic item-only and conflicting-snapshot cases.
+
 ### T08 — Public incident regressions
 
 - Added `DONE_ONLY` for Responses arguments first seen at completion. Consistent terminal snapshots warrant review; partial or conflicting deltas still fail.

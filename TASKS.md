@@ -86,3 +86,8 @@
 - [x] Pair [seven historical reconstructions](docs/REAL_WORLD_CASES.md) with passing controls, offline demos and linked source notes. Separate reports from synthetic tests and live captures.
 - [x] Check incomplete and conflicting arguments, valid splits, replay, reporting, the offline SDK decoder and the installed CLI. Record [Windows results](docs/VERIFICATION.md).
 - T04 remains deferred. These checks do not establish current live compatibility.
+
+## T09 · Cross-client compatibility
+
+- [x] Review [related projects](docs/COMPETITIVE_ANALYSIS.md) and compare the Node SDK's final objects with declared input fields, independently of the wire verdict.
+- [ ] Add the Python SDK and test Pydantic AI before and after the completion fix. Document CLI, JSON and Markdown results.

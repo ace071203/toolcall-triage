@@ -111,6 +111,8 @@ The two requests in a pair are independent model generations. A mismatch is evid
 
 ## Develop
 
+The [comparison with related projects](docs/COMPETITIVE_ANALYSIS.md) explains why SDK final objects matter in addition to wire checks. Run `node --test checks/clients/node.test.ts` after installing the development dependencies to exercise the real Node SDK against a disposable loopback server.
+
 ```sh
 node --version
 npm test
