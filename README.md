@@ -32,7 +32,7 @@ node src/cli.ts replay examples/parallel-ok/bundle.json
 node src/cli.ts --help
 ```
 
-Choose a new directory for each saved report. `report` writes a Markdown draft to stdout. `replay` recomputes the decision from the saved observations without contacting a server. The original HTTP traffic is intentionally absent. Use `--json` with `doctor`, `demo` or `replay` for the evidence alone.
+Choose a new directory under an existing parent for each saved report. The CLI reserves it before the first request. An interrupted run may leave an empty directory. `report` writes a Markdown draft to stdout. `replay` recomputes the decision from the saved observations without contacting a server. The original HTTP traffic is intentionally absent. Rerun a comparison to apply new wire checks to fresh responses. Use `--json` with `doctor`, `demo` or `replay` for the evidence alone.
 
 ## Try a local endpoint
 
@@ -73,6 +73,10 @@ Only `doctor` accepts `--runs`. Omit it or use `--runs 1` for the original `tct/
 
 The `tct/series-1` bundle preserves all four observations per run. Markdown shows each outcome as a fraction of all runs and lists HTTP status and signal frequencies for each request slot. For example, `PASS 1/2 · FAIL 1/2 · REVIEW 0/2 · BLOCKED 0/2` means the failure occurred in one of two runs. The verdict is `INTERMITTENT`; the observations alone do not explain why.
 
+## Limits of these comparisons
+
+The `opencode` profile requests an introductory sentence but checks only the structured call. A pass does not show that the explanation came first or that a real OpenCode session followed that sequence.
+
 ## Interpret results
 
 | Exit | Verdict for doctor or replay | Next step |
@@ -108,7 +112,7 @@ npm run test:sdk
 npm run test:pack
 ```
 
-Type checking covers the source, tests and development checks without emitting files. The packaging check compiles to a temporary directory, installs that private build offline and compares its demo output with the source. It does not publish anything.
+Type checking covers the source, tests and development checks without emitting files. The packaging check runs `npm pack --offline`. Its prepack hook compiles to the ignored `dist` directory. The check installs the archive in a temporary consumer, checks the file list and compares three demos through the installed command (`toolcall-triage.cmd` on Windows) with the source. The package remains private and nothing is published.
 
 - [Behavior and file format](SPEC.md)
 - [Architecture and limitations](ARCHITECTURE.md)

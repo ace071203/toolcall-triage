@@ -18,7 +18,7 @@ Run `node src/cli.ts` followed by one of these forms.
 
 Only `http://127.0.0.1:PORT/v1` with optional trailing slash is accepted. PORT is a decimal 1–65535 without leading zeros. MODEL is a 1–160 character local identifier beginning with an ASCII alphanumeric character. Subsequent characters may also include `_+.:/-`. No credentials or automatic discovery. A local service may itself forward data. Use a local model on an endpoint you control.
 
-A new `--out` directory receives `bundle.json` and `issue.md`. Its parent must exist. Existing folders are refused. The normal console output is Markdown. `--json` writes the evidence document by itself.
+A new `--out` directory receives `bundle.json` and `issue.md`. Its parent must exist. Existing folders are refused before any HTTP request. Interruption after reservation may leave a new empty directory. The normal console output is Markdown. `--json` writes the evidence document by itself.
 
 ## Profiles and controls
 
@@ -44,6 +44,14 @@ These labels name experiments. They do not establish that a specific client rele
 - Responses compares added items, argument deltas, argument completion, item completion and the final summary. Validate `output_index` and `item_id`. The selected strict subset requires `response.completed` and accepts a single optional trailing `[DONE]`.
 - Use the first decisive observation per slot. An object in place of a serialized argument string is `ARG_TYPE`. Broken JSON or a non-object is `ARG_JSON`. Wrong values or duplicate color keys cannot pass. Never assume that text markers are executable.
 - Signal IDs, observed boundaries and display text live in [src/signals.ts](src/signals.ts). No autocorrection, tool dispatch, prompt capture, client installation scan or issue submission.
+
+### T07 clarifications
+
+- A nonempty final SSE comment line can lack its own newline. Pending data still needs a blank dispatch boundary.
+- For Chat, preserve a fully dispatched API error even after an earlier delta when the terminator is absent. A `tool_calls` finish without any calls is a `FINISH` mismatch. Plain `stop` without calls remains `NO_CALL` or `MARKUP_ONLY`.
+- For Responses, all streamed output types share one index space. Reusing an added index or item ID yields `INDEX_COLLISION`. Each observed addition requires one matching completion. A completion without an addition, a reordered or missing item, or a changed type or ID at completion or in the final summary yields `STREAM_ORDER`.
+- A function call may be in progress when added. At item completion or in the final output, `in_progress` and `incomplete` yield `INCOMPLETE`, even if the response itself is completed. A call status of `completed` or an omitted status is supported; other explicit values yield `FORMAT`.
+- All existing evidence formats and exit codes remain unchanged. Replay assesses saved signals and cannot recompute wire details that were never stored. Rerun old experiments to apply new wire checks.
 
 ## Evidence contract
 

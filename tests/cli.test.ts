@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { spawn } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -299,4 +299,47 @@ test('series import rejects invalid wrappers and children without reflecting pri
   }
   writeFileSync(file, JSON.stringify(series).padEnd(8193))
   assert.equal((await cli('report',file)).code,2)
+})
+
+test('an invalid report destination costs zero HTTP requests even for five runs', async t => {
+  const {args, stats} = await comparison(t, ['healthy'])
+  const used = folder(t)
+  const existing = join(used, 'prior-output')
+  writeFileSync(existing, 'preserve me')
+  for (const out of [used, existing, join(used, 'missing', 'new')]) {
+    const result = await cli(...args, '--out', out, '--runs', '5')
+    assert.equal(result.code, 2)
+    assert.equal(result.out, '')
+    assert.equal(readFileSync(existing, 'utf8'), 'preserve me')
+    assert.equal(stats().requests, 0)
+  }
+})
+
+test('reserve only after validation and replay an incomplete call as REVIEW', async t => {
+  const out = join(folder(t), 'reserved')
+  let requests = 0, reserved = false
+  const port = await listen(t, (_req, res) => {
+    if (!requests) reserved = existsSync(out)
+    const p = plan('codex', slots[requests++], secret)
+    const packet = example(p, 'healthy')
+    if (p.slot === 'variant-json') {
+      const data = JSON.parse(packet.body)
+      data.output[0].status = 'incomplete'
+      packet.body = JSON.stringify(data)
+    }
+    res.writeHead(200, {'Content-Type':packet.mime})
+    res.end(packet.body)
+  })
+  const args = ['doctor','--agent','codex','--model',secret,'--out',out,
+    '--base-url','http://127.0.0.1:'+port+'/v1']
+  assert.equal((await cli(...args,'--runs','0')).code, 2)
+  assert.equal(existsSync(out), false)
+  assert.equal(requests, 0)
+  const run = await cli(...args)
+  assert.equal(reserved, true)
+  assert.equal(run.code, 3)
+  assert.match(run.out, /^# REVIEW/)
+  assert.match(run.out, /variant-json \| 200 \| INCOMPLETE/)
+  assert.deepEqual(await cli('replay',join(out,'bundle.json')), run)
+  assert.equal(requests, 4)
 })

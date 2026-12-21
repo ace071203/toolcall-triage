@@ -38,9 +38,19 @@ The earlier counts describe historical baselines. The core suite at T06 covered 
 
 On Windows with Node 24.19.0 the expanded core suite covers 64 cases. The [transport suite](../tests/transport.test.ts) uses a shared [disposable loopback server](../tests/loopback.ts). Before the fix, a valid body with duplicate media types or an unsupported content encoding could pass. Wrong media types could also yield TIMEOUT if the body stalled. All three now yield FORMAT for HTTP 200. The CLI regression checks that the saved draft and offline replay retain the diagnosis without copying synthetic secret or path markers.
 
-### Package review
+### Historical package review before T07
 
 `toolcall-triage` is a working name. Registry and trademark clearance remain unverified. The repository contains the Apache 2.0 license text; owner approval and any required notices remain release gates. The package stays private. The offline `npm pack --dry-run --json --ignore-scripts` preview contains eight runtime sources plus the manifest, README, SPEC, CHANGELOG and LICENSE. It excludes local notes, development checks and fixtures. The compiled smoke test is a separate development artifact, not a release.
+
+## T07 · Windows review
+
+Node 24.19.0 and npm 11.17.0 on Windows. The starting revision already included the HTTP regressions above. Ten of the 14 proposed checks failed before the fix. Review exposed three further false passes: a message completion without an addition, an ID change in the final summary, and a missing message. The final core suite covers 84 cases (64 previous, 14 proposed and six additional). The four offline SDK/profile checks and strict TypeScript check are separate.
+
+- `npm test`: with five runs, an existing directory, existing file or missing parent produced exit 2 and zero POSTs each. Invalid arguments did not reserve a directory. A synthetic incomplete call produced REVIEW, exit 3, both live on loopback and in offline replay.
+- `npm run demo`: the intentional namespace failure still exits 0.
+- `npm run test:pack`: packed the compiled CLI and installed the actual tarball offline with install scripts disabled. The 13 installed package files were eight JavaScript modules, the manifest, README, SPEC, CHANGELOG and LICENSE. The local Windows `.cmd` shim produced byte-identical output to the source for `healthy`, `namespace-flat` and `llama-reused-id`.
+
+No live model, remote CI, external issue submission or package publication was involved.
 
 ## Original baseline boundaries
 

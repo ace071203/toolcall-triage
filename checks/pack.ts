@@ -1,27 +1,47 @@
-// Install a compiled copy in a disposable, offline consumer. Never publish.
+// Exercise the same archive a consumer would install. Keep everything local.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 
 const npm = process.env.npm_execpath
 assert(npm, 'Run with npm run test:pack')
-const {name, version, type, engines, private: isPrivate} = JSON.parse(readFileSync('package.json', 'utf8'))
-assert.equal(isPrivate, true)
-assert.equal(name, 'toolcall-triage')
-const root = mkdtempSync(join(tmpdir(), 'tct-pack-'))
-const build = join(root, 'build')
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+assert.equal(pkg.private, true)
+assert.equal(pkg.name, 'toolcall-triage')
+const root = mkdtempSync(join(tmpdir(), 'tct pack-'))
 try {
-  execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.build.json',
-    '--outDir', build], {stdio:'inherit'})
-  writeFileSync(join(build,'package.json'), JSON.stringify({name, version, type, engines, private:true}))
-  writeFileSync(join(root,'package.json'), '{"private":true}')
-  execFileSync(process.execPath, [npm, 'install', './build', '--install-links', '--offline',
+  // Run the actual prepack hook. Never construct a substitute manifest.
+  execFileSync(process.execPath, [npm, 'pack', '--offline', '--ignore-scripts=false', '--pack-destination', root],
+    {stdio:'pipe'})
+  const archives = readdirSync(root).filter(name => name.endsWith('.tgz'))
+  assert.equal(archives.length, 1)
+  writeFileSync(join(root, 'package.json'), '{"private":true}')
+  execFileSync(process.execPath, [npm, 'install', join(root, archives[0]), '--offline',
     '--ignore-scripts', '--no-audit', '--no-fund'], {cwd:root})
-  const demo = (path: string) => execFileSync(process.execPath, [path,'demo','namespace-flat'])
-  assert.deepEqual(demo(join(root,'node_modules',name,'cli.js')), demo('src/cli.ts'))
-  console.log('pack check: compiled offline install matches the source demo')
+  const installed = join(root, 'node_modules', pkg.name)
+  const manifest = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'))
+  assert.equal(manifest.private, true)
+  assert.equal(manifest.bin[pkg.name], 'dist/cli.js')
+  const wanted = ['CHANGELOG.md','LICENSE','README.md','SPEC.md','package.json',
+    ...readdirSync('src').filter(f=>f.endsWith('.ts')).map(f=>'dist/'+f.slice(0,-3)+'.js')].sort()
+  const files = readdirSync(installed, {recursive:true, withFileTypes:true})
+    .filter(f => f.isFile()).map(f => relative(installed, join(f.parentPath, f.name)).replaceAll('\\','/')).sort()
+  assert.deepEqual(files, wanted)
+  // Invoke this installation directly, never a global or cached npm exec fallback.
+  const windows = process.platform === 'win32'
+  const shim = join('node_modules', '.bin', windows ? 'toolcall-triage.cmd' : 'toolcall-triage')
+  assert(existsSync(join(root, shim)))
+  for (const scenario of ['healthy','namespace-flat','llama-reused-id']) {
+    const args = ['demo', scenario]
+    const expected = execFileSync(process.execPath, ['src/cli.ts', ...args])
+    const actual = windows
+      ? execFileSync('cmd.exe', ['/d', '/c', shim, ...args], {cwd:root, windowsHide:true})
+      : execFileSync(join(root, shim), args, {cwd:root})
+    assert.deepEqual(actual, expected, 'Installed demo differs: ' + scenario)
+  }
+  console.log('pack check: real tarball, offline install, ' + files.length + ' files, three demos via ' + shim)
 } finally {
-  rmSync(root,{recursive:true,force:true})
+  rmSync(root, {recursive:true,force:true})
 }

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### T07 — Completion checks and installed CLI
+
+- Prevent unfinished Responses calls from passing. Track streamed outputs across item types and verify that completed items retain their identities in the final summary.
+- Distinguish Chat API errors and contradictory finish reasons. Accept trailing SSE comments without accepting incomplete data frames.
+- Reserve a new output directory after argument validation and before any requests.
+- Pack a compiled CLI, install the actual private tarball offline and compare three installed command outputs with source demos.
+
 ### HTTP validation and mock coverage
 
 - Reject ambiguous HTTP 200 media types and unsupported content encodings before reading the body. A stalled body no longer masks a wrong media type as a timeout.

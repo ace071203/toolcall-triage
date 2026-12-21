@@ -33,6 +33,12 @@ function chatCall(x: Obj): Obj {
   return { call_id: x.id, name: fn.name, arguments: fn.arguments }
 }
 
+// A completed response can still contain an explicitly unfinished call.
+function checkFinalCall(call: Obj) {
+  if (call.status === 'incomplete' || call.status === 'in_progress') stop('INCOMPLETE')
+  if (call.status !== undefined && call.status !== 'completed') stop('FORMAT')
+}
+
 function jsonTurn(p: Plan, data: Obj): Turn {
   if (data.error || data.status === 'failed') stop('API_ERROR')
   if (p.agent === 'codex') {
@@ -41,7 +47,9 @@ function jsonTurn(p: Plan, data: Obj): Turn {
     const output = list(data.output).map(object)
     const hasText = output.some(o => o.type === 'message' &&
       list(o.content).some(part => marker(object(part).text)))
-    return { calls: output.filter(o => o.type === 'function_call'), marker: hasText }
+    const calls = output.filter(o => o.type === 'function_call')
+    calls.forEach(checkFinalCall)
+    return { calls, marker: hasText }
   }
   const choices = list(data.choices).map(object)
   if (choices.length !== 1 || choices[0].index !== 0) stop('FORMAT')
@@ -64,19 +72,17 @@ function dataFrames(body: string): string[] {
       lines.push(row === 'data' ? '' : row.slice(5).replace(/^ /, ''))
     }
   }
-  if (lines.length || rows.at(-1)?.length) stop('END_MISSING')
+  const tail = rows.at(-1) ?? ''
+  if (lines.length || (tail && !tail.startsWith(':'))) stop('END_MISSING')
   if (!frames.length) stop('END_MISSING')
   return frames
 }
 
 function chatStream(frames: string[]): Turn {
-  if (frames.at(-1) !== '[DONE]') {
-    if (parse(frames[0]).error) stop('API_ERROR')
-    stop('END_MISSING')
-  }
+  const terminated = frames.at(-1) === '[DONE]'
   const parts = new Map<number, Obj>()
   let content = '', finish: unknown
-  for (const raw of frames.slice(0, -1)) {
+  for (const raw of terminated ? frames.slice(0, -1) : frames) {
     const data = parse(raw)
     if (data.error) stop('API_ERROR')
     const choices = list(data.choices)
@@ -108,17 +114,21 @@ function chatStream(frames: string[]): Turn {
     }
     finish = choice.finish_reason
   }
-  if (finish == null) stop('END_MISSING')
+  if (!terminated || finish == null) stop('END_MISSING')
   for (let i = 0; i < parts.size; i++) if (!parts.has(i)) stop('STREAM_ORDER')
   return { calls: [...parts.values()], marker: marker(content), finish }
 }
 
-function sameCall(x: Obj, y: Obj): boolean {
-  return ['id', 'call_id', 'name', 'namespace', 'arguments'].every(k => x[k] === y[k])
+function sameItem(x: Obj, y: Obj): boolean {
+  if (x.type !== y.type || x.id !== y.id) return false
+  return x.type !== 'function_call' ||
+    ['call_id', 'name', 'namespace', 'arguments'].every(k => x[k] === y[k])
 }
 function responseStream(p: Plan, frames: string[]): Turn {
-  const parts = new Map<number, { call: Obj, argsDone: boolean, done: boolean }>()
+  // All output types share one index space and one added -> done lifecycle.
+  const items = new Map<number, {item: Obj, argsDone: boolean, done: boolean}>()
   const itemIds = new Set<string>()
+  let callCount = 0
   let final: Turn | undefined
   for (const [position, raw] of frames.entries()) {
     if (raw === '[DONE]' && final && position === frames.length - 1) continue
@@ -130,34 +140,47 @@ function responseStream(p: Plan, frames: string[]): Turn {
     if (kind === 'response.completed') {
       const summary = object(e.response)
       final = jsonTurn(p, summary)
-      if (final.calls.length !== parts.size) stop('STREAM_ORDER')
-      for (const [i, part] of parts) {
-        const item = object(list(summary.output)[i])
-        if (!part.done || item.type !== 'function_call' || !sameCall(part.call, item)) stop('STREAM_ORDER')
+      if (final.calls.length !== callCount) stop('STREAM_ORDER')
+      const output = list(summary.output)
+      for (const [i, part] of items) {
+        if (!part.done || i >= output.length || !sameItem(part.item, object(output[i]))) stop('STREAM_ORDER')
       }
     } else if (kind === 'response.output_item.added' || kind === 'response.output_item.done') {
       const item = object(e.item)
-      if (item.type !== 'function_call') continue
       const i = index(e.output_index)
-      if (kind.endsWith('.added')) {
-        if (parts.has(i) || itemIds.has(text(item.id))) stop('INDEX_COLLISION')
-        if (!text(item.id).trim()) stop('MISSING_ID')
-        itemIds.add(text(item.id))
-        if (typeof item.arguments !== 'string') stop('ARG_TYPE')
-        parts.set(i, { call: { ...item }, argsDone: false, done: false })
+      const adding = kind.endsWith('.added')
+      const type = text(item.type)
+      if (adding) {
+        if (items.has(i)) stop('INDEX_COLLISION')
+        if (item.id != null) {
+          const id = text(item.id)
+          if (itemIds.has(id)) stop('INDEX_COLLISION')
+          itemIds.add(id)
+        }
+        if (type === 'function_call') {
+          if (typeof item.id !== 'string' || !item.id.trim()) stop('MISSING_ID')
+          if (typeof item.arguments !== 'string') stop('ARG_TYPE')
+          callCount++
+        }
+        items.set(i, {item, argsDone: false, done: false})
       } else {
-        const part = parts.get(i)
-        if (!part || !part.argsDone || part.done || !sameCall(part.call, item)) stop('STREAM_ORDER')
+        const part = items.get(i)
+        if (!part || part.done) stop('STREAM_ORDER')
+        if (type === 'function_call') {
+          checkFinalCall(item)
+          if (!part.argsDone) stop('STREAM_ORDER')
+        }
+        if (!sameItem(part.item, item)) stop('STREAM_ORDER')
         part.done = true
       }
     } else if (kind === 'response.function_call_arguments.delta' ||
                kind === 'response.function_call_arguments.done') {
-      const part = parts.get(index(e.output_index))
-      if (!part || part.argsDone || e.item_id !== part.call.id) stop('STREAM_ORDER')
+      const part = items.get(index(e.output_index))
+      if (!part || part.item.type !== 'function_call' || part.argsDone || e.item_id !== part.item.id) stop('STREAM_ORDER')
       if (kind.endsWith('.delta')) {
-        part.call.arguments = text(part.call.arguments) + text(e.delta)
+        part.item.arguments = text(part.item.arguments) + text(e.delta)
       } else {
-        if (e.arguments !== part.call.arguments) stop('STREAM_ORDER')
+        if (e.arguments !== part.item.arguments) stop('STREAM_ORDER')
         part.argsDone = true
       }
     }
@@ -167,6 +190,7 @@ function responseStream(p: Plan, frames: string[]): Turn {
 
 function judge(p: Plan, t: Turn): Code {
   if (t.finish === 'length' || t.finish === 'content_filter') return 'INCOMPLETE'
+  if (!t.calls.length && t.finish === 'tool_calls') return 'FINISH'
   if (!t.calls.length) return t.marker ? 'MARKUP_ONLY' : 'NO_CALL'
   const ids = new Set<string>(), colors: string[] = []
   const namespace = p.agent === 'codex' && p.variant

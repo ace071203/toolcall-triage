@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -30,12 +31,15 @@ async function compare(agent: Agent, model: string, port: number): Promise<Bundl
   return {schema: 'tct/1', source: 'local', agent, rows}
 }
 
+function reserveOutput(out?: string) {
+  // Refuse an existing or unreachable destination before any inference.
+  if (out !== undefined) mkdirSync(out, { mode: 0o700 })
+}
 function emit(input: unknown, out: string | undefined, json: boolean, issue = false): number {
   const b = validateEvidence(input)
   const render = (draft: boolean) => b.schema === 'tct/1' ? format(b, draft) : formatSeries(b, draft)
   const encoded = JSON.stringify(b, null, 2) + '\n'
   if (out !== undefined) {
-    mkdirSync(out, { mode: 0o700 })
     writeFileSync(join(out, 'bundle.json'), encoded, {flag: 'wx', mode: 0o600})
     writeFileSync(join(out, 'issue.md'), render(true), {flag: 'wx', mode: 0o600})
   }
@@ -61,6 +65,7 @@ async function main(): Promise<number> {
     const port = localPort(v['base-url'])
     const agent = v.agent as Agent
     const count = Number(v.runs?.[0] ?? '1')
+    reserveOutput(v.out)
     const runs: Bundle[] = []
     for (let i = 0; i < count; i++) runs.push(await compare(agent, model, port))
     return emit(count === 1 ? runs[0] : {schema: 'tct/series-1', runs}, v.out, json)
@@ -69,6 +74,7 @@ async function main(): Promise<number> {
       v['base-url'] !== undefined) throw new Error()
   if (cmd === 'demo' && Object.hasOwn(scenarios, arg)) {
     const scenario = arg as Scenario, agent = scenarios[scenario]
+    reserveOutput(v.out)
     const rows = slots.map(slot => {
       const p = plan(agent, slot, 'example')
       return examine(p, example(p, scenario))
