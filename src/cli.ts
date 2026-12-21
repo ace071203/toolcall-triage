@@ -6,24 +6,63 @@ import { agents, slots, plan, type Agent } from './profiles.ts'
 import { example, scenarios, type Scenario } from './scenarios.ts'
 import { localPort, probe } from './transport.ts'
 import { examine } from './wire.ts'
-import { assess, format, type Bundle } from './report.ts'
+import { assess, command, format, type Bundle } from './report.ts'
 import { assessSeries, formatSeries, validateEvidence } from './series.ts'
+import { formatClients, recorded } from './clients.ts'
+import { paintStdout, terminal, terminalSeries } from './terminal.ts'
 
-const help = [
-  'Tool Call Triage  ·  local coding agent diagnostics',
-  '',
-  'node src/cli.ts demo CASE [--out NEW_DIR] [--json]',
-  'node src/cli.ts doctor --agent PROFILE --base-url http://127.0.0.1:PORT/v1 --model MODEL [--runs N] [--out NEW_DIR] [--json]',
-  'node src/cli.ts replay BUNDLE [--json]',
-  'node src/cli.ts report BUNDLE',
-  '',
-  'Profiles  ' + agents.join(', '),
-  'Examples  ' + Object.keys(scenarios).join(', '),
-  '',
-  'Only doctor sends requests. --runs 1–5 (default 1), four sequential local POSTs per run, up to 15 s each.',
-  'No credentials or tool execution.',
-  'Exit codes  0 pass/demo/report, 1 fail/repeatable, 2 blocked or invalid, 3 review/intermittent.'
-].join('\n')
+// Messages are constants. Never echo an argument, path or file content.
+class Usage extends Error {}
+function refuse(message: string): never { throw new Usage(message) }
+
+function version(): string {
+  return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
+}
+function columns(names: string[]): string {
+  const rows: string[] = []
+  for (let i = 0; i < names.length; i += 4) rows.push('  ' + names.slice(i, i + 4).map(n => n.padEnd(19)).join('').trimEnd())
+  return rows.join('\n')
+}
+function help(): string {
+  return `Tool Call Triage ${version()}
+Find out whether a tool call was malformed on the wire or lost by the client.
+
+Usage
+  ${command} demo CASE [--json] [--out NEW_DIR]
+  ${command} doctor --agent PROFILE --model MODEL
+      --base-url http://127.0.0.1:PORT/v1 [--runs 1-5] [--json] [--out NEW_DIR]
+  ${command} replay BUNDLE [--json]
+  ${command} report BUNDLE
+  ${command} clients [--json]
+  ${command} --help | --version
+
+Commands
+  demo     Check a built-in synthetic response. No network, no model.
+  doctor   Compare a simple and a harder request on your local server.
+  replay   Recompute the verdict of a saved bundle.json. No network.
+  report   Print a Markdown issue draft for a saved bundle. Nothing is posted.
+  clients  Show how five pinned SDK setups handled the same responses.
+           Recorded results. No SDK or Python needed.
+
+Start here
+  ${command} demo namespace-flat
+
+Profiles
+  ${agents.join(', ')}
+
+Demo cases
+${columns(Object.keys(scenarios))}
+
+Exit codes
+  0  pass, or a demo, report or recorded matrix was printed
+  1  fail or repeatable failure
+  2  blocked, or invalid input
+  3  review or intermittent
+
+Only doctor sends requests: four sequential local POSTs per run, up to 15 s
+each. It reads no credentials and never executes a returned tool.
+Piped output is Markdown. Set NO_COLOR=1 to disable color in a terminal.`
+}
 
 async function compare(agent: Agent, model: string, port: number): Promise<Bundle> {
   const rows: Bundle['rows'] = []
@@ -33,7 +72,13 @@ async function compare(agent: Agent, model: string, port: number): Promise<Bundl
 
 function reserveOutput(out?: string) {
   // Refuse an existing or unreachable destination before any inference.
-  if (out !== undefined) mkdirSync(out, { mode: 0o700 })
+  if (out === undefined) return
+  try { mkdirSync(out, { mode: 0o700 }) } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    refuse(code === 'EEXIST' ? 'The --out folder already exists. Choose a new name; nothing is overwritten.'
+      : code === 'ENOENT' ? 'The parent of the --out folder does not exist. Create it first.'
+      : 'The --out folder could not be created. Check the name and permissions.')
+  }
 }
 function emit(input: unknown, out: string | undefined, json: boolean, issue = false): number {
   const b = validateEvidence(input)
@@ -43,26 +88,56 @@ function emit(input: unknown, out: string | undefined, json: boolean, issue = fa
     writeFileSync(join(out, 'bundle.json'), encoded, {flag: 'wx', mode: 0o600})
     writeFileSync(join(out, 'issue.md'), render(true), {flag: 'wx', mode: 0o600})
   }
-  process.stdout.write(json ? encoded : render(issue))
+  const human = process.stdout.isTTY && !issue
+  process.stdout.write(json ? encoded : !human ? render(issue)
+    : b.schema === 'tct/1' ? terminal(b, process.stdout.columns, paintStdout)
+    : terminalSeries(b, process.stdout.columns, paintStdout))
   if (issue) return 0
   return b.schema === 'tct/1' ? assess(b).exitCode : assessSeries(b).exitCode
 }
+function readEvidence(file: string): unknown {
+  let text: string
+  try {
+    const stat = lstatSync(file)
+    if (!stat.isFile() || stat.size > 8192) refuse('Evidence must be a regular file of at most 8192 bytes. Pass the bundle.json itself.')
+    text = readFileSync(file, 'utf8')
+  } catch (error) {
+    if (error instanceof Usage) throw error
+    refuse('The evidence file could not be read. Check the path to bundle.json.')
+  }
+  try { return validateEvidence(JSON.parse(text)) }
+  catch { refuse('The file is not a supported tct/1 or tct/series-1 bundle. Use an unmodified bundle.json.') }
+}
+function parse() {
+  try {
+    return parseArgs({ allowPositionals: true, options: {
+      agent: {type: 'string'}, 'base-url': {type: 'string'}, model: {type: 'string'},
+      runs: {type: 'string', multiple: true}, version: {type: 'boolean'},
+      json: {type:'boolean'}, out: {type:'string'}, help: {type:'boolean', short:'h'}
+    } })
+  } catch { refuse('An option is unknown or is missing its value.') }
+}
 async function main(): Promise<number> {
-  const {values: v, positionals: args} = parseArgs({ allowPositionals: true, options: {
-    agent: {type: 'string'}, 'base-url': {type: 'string'}, model: {type: 'string'},
-    runs: {type: 'string', multiple: true},
-    json: {type:'boolean'}, out: {type:'string'}, help: {type:'boolean', short:'h'}
-  } })
-  if (v.help || process.argv.length === 2) { console.log(help); return 0 }
+  const {values: v, positionals: args} = parse()
+  if (v.help || process.argv.length === 2) { console.log(help()); return 0 }
+  if (v.version) { console.log(version()); return 0 }
   const [cmd, arg] = args
-  if (v.runs && (cmd !== 'doctor' || v.runs.length !== 1 || !/^[1-5]$/.test(v.runs[0]))) throw new Error()
+  if (!['demo', 'doctor', 'replay', 'report', 'clients'].includes(cmd)) refuse('The command must be demo, doctor, replay, report or clients.')
+  if (v.runs && (cmd !== 'doctor' || v.runs.length !== 1 || !/^[1-5]$/.test(v.runs[0])))
+    refuse('--runs works with doctor only and takes one whole number from 1 to 5.')
   const json = v.json === true
-  if (v.out !== undefined && (!v.out.trim() || !['demo','doctor'].includes(cmd))) throw new Error()
+  if (v.out !== undefined && (!v.out.trim() || !['demo','doctor'].includes(cmd)))
+    refuse('--out works with demo and doctor only and needs a new folder name.')
   if (cmd === 'doctor') {
     const model = v.model
-    if (args.length !== 1 || !v.agent || !agents.includes(v.agent as Agent) ||
-        !v['base-url'] || !model || !/^[A-Za-z0-9][A-Za-z0-9_+.:/-]{0,159}$/.test(model)) throw new Error()
-    const port = localPort(v['base-url'])
+    if (args.length !== 1 || !v.agent || !v['base-url'] || !model)
+      refuse('doctor needs --agent, --base-url and --model, and no other arguments.')
+    if (!agents.includes(v.agent as Agent)) refuse('--agent must be one of: ' + agents.join(', ') + '.')
+    if (!/^[A-Za-z0-9][A-Za-z0-9_+.:/-]{0,159}$/.test(model))
+      refuse('--model must be 1-160 characters: letters, digits and _+.:/- after a leading letter or digit.')
+    let port: number
+    try { port = localPort(v['base-url']) }
+    catch { refuse('--base-url must be exactly http://127.0.0.1:PORT/v1. Use 127.0.0.1 instead of localhost; remote hosts are refused.') }
     const agent = v.agent as Agent
     const count = Number(v.runs?.[0] ?? '1')
     reserveOutput(v.out)
@@ -70,9 +145,16 @@ async function main(): Promise<number> {
     for (let i = 0; i < count; i++) runs.push(await compare(agent, model, port))
     return emit(count === 1 ? runs[0] : {schema: 'tct/series-1', runs}, v.out, json)
   }
-  if (args.length !== 2 || v.model !== undefined || v.agent !== undefined ||
-      v['base-url'] !== undefined) throw new Error()
-  if (cmd === 'demo' && Object.hasOwn(scenarios, arg)) {
+  if (v.model !== undefined || v.agent !== undefined || v['base-url'] !== undefined)
+    refuse('--agent, --base-url and --model work with doctor only.')
+  if (cmd === 'clients') {
+    if (args.length !== 1) refuse('clients takes no arguments except --json.')
+    process.stdout.write(json ? JSON.stringify(recorded, null, 2) + '\n' : formatClients(process.stdout.isTTY))
+    return 0
+  }
+  if (args.length !== 2) refuse(cmd === 'demo' ? 'demo needs exactly one case name.' : cmd + ' needs exactly one bundle.json path.')
+  if (cmd === 'demo') {
+    if (!Object.hasOwn(scenarios, arg)) refuse('That demo case does not exist. Case names are listed in the help.')
     const scenario = arg as Scenario, agent = scenarios[scenario]
     reserveOutput(v.out)
     const rows = slots.map(slot => {
@@ -82,16 +164,13 @@ async function main(): Promise<number> {
     emit({schema: 'tct/1', source: scenario, agent, rows}, v.out, json)
     return 0
   }
-  if (cmd === 'replay' || (cmd === 'report' && !json)) {
-    const stat = lstatSync(arg)
-    if (!stat.isFile() || stat.size > 8192) throw new Error()
-    return emit(JSON.parse(readFileSync(arg, 'utf8')), undefined, json, cmd === 'report')
-  }
-  throw new Error()
+  if (cmd === 'report' && json) refuse('report prints Markdown only. Use replay with --json for the evidence.')
+  return emit(readEvidence(arg), undefined, json, cmd === 'report')
 }
 try {
   process.exitCode = await main()
-} catch {
-  console.error('Cannot run. Check arguments, evidence format and whether the output folder is new. See --help.')
+} catch (error) {
+  console.error('Cannot run. ' + (error instanceof Usage ? error.message : 'An unexpected error occurred. No details are shown to protect local data.'))
+  console.error('Help: ' + command + ' --help')
   process.exitCode = 2
 }

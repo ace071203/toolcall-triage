@@ -85,15 +85,20 @@ export function format(b: Bundle, issue = false): string {
   return lines.join('\n') + '\n'
 }
 
+// The checkout runs TypeScript directly; the package runs compiled JavaScript.
+const checkout = import.meta.url.endsWith('.ts')
+export const command = checkout ? 'node src/cli.ts' : 'toolcall-triage'
+
 export function reproduction(b: Bundle, runs = 1): string[] {
   return ['', '## Reproduction', '',
     b.source === 'local'
       ? 'Run the command locally after replacing PORT and MODEL. Add the tested runtime, version and model only after review.'
       : 'Synthetic example for development. This is not evidence of a live provider defect.',
     '', '~~~sh', b.source === 'local'
-      ? 'node src/cli.ts doctor --agent ' + b.agent + ' --base-url http://127.0.0.1:PORT/v1 --model MODEL'
+      ? command + ' doctor --agent ' + b.agent + ' --base-url http://127.0.0.1:PORT/v1 --model MODEL'
         + (runs > 1 ? ' --runs ' + runs : '')
-      : 'node src/cli.ts demo ' + b.source,
-    '~~~', '', 'To replay only the observations, run `node src/cli.ts replay bundle.json` from the project root with the bundle path adjusted.',
+      : command + ' demo ' + b.source,
+    '~~~', '', 'To replay only the observations, run `' + command + ' replay bundle.json`' +
+      (checkout ? ' from the project root' : '') + ' with the bundle path adjusted.',
     '', 'A profile is a controlled approximation. Review the results before sharing. No tool was executed.']
 }

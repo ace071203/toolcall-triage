@@ -2,7 +2,7 @@ import { questions, slots } from './profiles.ts'
 import { assess, exact, reproduction, valid, validate, type Bundle } from './report.ts'
 import type { Observation } from './signals.ts'
 
-type Series = { schema: 'tct/series-1', runs: Bundle[] }
+export type Series = { schema: 'tct/series-1', runs: Bundle[] }
 
 export function validateEvidence(input: unknown): Bundle | Series {
   if (!input || typeof input !== 'object' || !('schema' in input) ||
@@ -35,7 +35,7 @@ export function assessSeries({runs}: Series) {
     : counts.FAIL === n && histogram.every(h => h.bins.length === 1) ? 'REPEATABLE'
     : counts.FAIL > 0 ? 'INTERMITTENT' : 'REVIEW'
   const exitCode = {BLOCKED: 2, PASS: 0, REPEATABLE: 1, INTERMITTENT: 3, REVIEW: 3}[verdict]
-  return {counts, histogram, verdict, exitCode}
+  return {counts, histogram, verdict, exitCode} as const
 }
 
 export function formatSeries(series: Series, issue = false): string {

@@ -25,7 +25,7 @@ try {
   assert.equal(manifest.private, true)
   assert.equal(manifest.bin[pkg.name], 'dist/cli.js')
   const wanted = ['CHANGELOG.md','LICENSE','README.md','SPEC.md','package.json',
-    ...readdirSync('src').filter(f=>f.endsWith('.ts')).map(f=>'dist/'+f.slice(0,-3)+'.js')].sort()
+    ...readdirSync('src').filter(f=>f.endsWith('.ts')).map(f=>'dist/'+f.slice(0,-3)+'.js'), 'dist/recorded.json'].sort()
   const files = readdirSync(installed, {recursive:true, withFileTypes:true})
     .filter(f => f.isFile()).map(f => relative(installed, join(f.parentPath, f.name)).replaceAll('\\','/')).sort()
   assert.deepEqual(files, wanted)
@@ -34,15 +34,14 @@ try {
   const shim = join('node_modules', '.bin', windows ? 'toolcall-triage.cmd' : 'toolcall-triage')
   assert(existsSync(join(root, shim)))
   const demos = ['healthy','namespace-flat','llama-reused-id','finish-stop','missing-id','done-only']
-  for (const scenario of demos) {
-    const args = ['demo', scenario]
+  for (const args of [...demos.map(scenario => ['demo', scenario]), ['clients'], ['clients', '--json']]) {
     const expected = execFileSync(process.execPath, ['src/cli.ts', ...args])
     const actual = windows
       ? execFileSync('cmd.exe', ['/d', '/c', shim, ...args], {cwd:root, windowsHide:true})
       : execFileSync(join(root, shim), args, {cwd:root})
-    assert.deepEqual(actual, expected, 'Installed demo differs: ' + scenario)
+    assert.deepEqual(actual, expected, 'Installed command differs: ' + args.join(' '))
   }
-  console.log('pack check: real tarball, offline install, ' + files.length + ' files, ' + demos.length + ' demos via ' + shim)
+  console.log('pack check: real tarball, offline install, ' + files.length + ' files, ' + demos.length + ' demos and the recorded matrix via ' + shim)
 } finally {
   rmSync(root, {recursive:true,force:true})
 }

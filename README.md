@@ -1,158 +1,139 @@
-# Tool Call Triage
+<p align="center"><img src="docs/assets/banner.svg" alt="Tool Call Triage: malformed on the wire, or lost in the client?" width="900"></p>
 
-Compare a simple local tool call with a harder one. Inspect four observations and get a small report that you can review before filing an issue.
+**When a tool call goes missing, find out whether the server sent it wrong or the client dropped it.**
 
-**Development preview** · Node.js 24.12+ · The examples and core tests need no dependency installation, API key, GPU or cloud service. SDK and package checks require development dependencies.
+An agent stops calling tools after an upgrade. The model looks fine, the server returns 200, and the SDK hands you an empty list. Tool Call Triage checks the response format on its own, and shows what real SDK versions return for exactly the same bytes.
 
-Continuing development? Start with the [T09 handoff and proposed next steps](docs/HANDOFF.md) and [task history](TASKS.md). The [original Korean handoff](CODEX_START.md) describes T01 only.
+It is for people who run OpenAI-compatible servers, maintain gateways or SDKs, or debug coding agents on local models.
 
-## Try a known failure
+> **Development preview.** Not published to npm. Results come from hand-written fixtures and loopback servers, not from live models. This project is not affiliated with OpenAI, Vercel, Pydantic or any other project named here.
+
+## Quick start
+
+You need [Node.js](https://nodejs.org/) 24.12 or later. No install, API key, GPU or Python.
 
 ```sh
-npm run demo
+git clone https://github.com/ace071203/toolcall-triage.git
+cd toolcall-triage
+node src/cli.ts demo namespace-flat
 ```
 
-The sample uses one flat function and then wraps it in a namespace. The simulated server returns the combined name `lab.echo_color` instead of preserving two fields. A client expecting the pair would miss the tool.
+```text
+FAIL  codex · synthetic example namespace-flat
 
-| Probe | JSON | Stream |
+Does a function under the lab namespace retain both its namespace and its name?
+
+  control-json  200  OK
+  control-sse   200  OK
+  variant-json  200  FLAT_NAME
+  variant-sse   200  FLAT_NAME
+
+  FLAT_NAME  The response joined the namespace and function into a single name.
+
+Finding  Namespace and function name were flattened. Compare the response with
+         the client lookup keys.
+Next     This is a built-in synthetic example. Run doctor against your own local
+         server to compare.
+```
+
+The simple request works, the harder one does not, and JSON and streaming agree. This `FAIL` is the lesson of the demo, so the command itself exits 0.
+
+## The same bytes, different tool calls
+
+[Pydantic AI #9996](https://github.com/pydantic/pydantic-ai/issues/9996) described a stream whose arguments arrive only in the completion events. We rebuilt that shape by hand and gave the same body to five pinned setups:
+
+| Client | Calls returned | Arguments |
 |---|---|---|
-| Plain function | OK | OK |
-| Namespaced function | FLAT_NAME | FLAT_NAME |
+| OpenAI Node 7.80.0, OpenAI Python 3.26.0 | 0 of 2 | lost |
+| Pydantic AI 2.54.0 | 2 of 2 | **lost** |
+| Pydantic AI 2.55.0 | 2 of 2 | kept |
+| Vercel AI SDK 7.1.17 | 2 of 2 | kept |
 
-The displayed `FAIL` is deliberate. The demo exits successfully because it rendered the example. See the [issue draft](examples/namespace-flat/issue.md) and [evidence](examples/namespace-flat/bundle.json).
+Every setup answered without an error. Only comparing the returned calls shows the loss, and that 2.55.0 fixed it for this input.
 
-## Inspect the other outcomes
+See all 15 inputs offline with `node src/cli.ts clients`:
 
-```sh
-node src/cli.ts demo parallel-ok
-node src/cli.ts demo markup-only
-node src/cli.ts demo index-conflict --out my-first-report
-node src/cli.ts report my-first-report/bundle.json
-node src/cli.ts replay examples/parallel-ok/bundle.json
-node src/cli.ts --help
-```
+<!-- clients:start -->
+| Case              | Wire signal     | Node     | Python | PAI 2.54 | PAI 2.55 | Vercel   |
+| ----------------- | --------------- | -------- | ------ | -------- | -------- | -------- |
+| control           | OK              | kept     | kept   | kept     | kept     | kept     |
+| control-pair      | OK              | kept     | kept   | kept     | kept     | kept     |
+| control-json      | OK              | kept     | kept   | kept     | kept     | kept     |
+| control-responses | OK              | kept     | kept   | kept     | kept     | kept     |
+| ollama-15457      | INDEX_COLLISION | 1/2      | 1/2    | 1/2      | 1/2      | kept     |
+| llama-27966       | DUPLICATE_ID    | kept     | kept   | kept     | kept     | id       |
+| litellm-35663     | FINISH          | kept     | kept   | kept     | kept     | kept     |
+| vllm-53269        | ARG_JSON        | kept     | kept   | kept     | kept     | kept*    |
+| vllm-31437        | MISSING_ID      | rejected | kept   | 0/1      | 0/1      | rejected |
+| llama-20198       | ARG_TYPE        | kept     | kept   | rejected | rejected | rejected |
+| pydantic-9996     | DONE_ONLY       | 0/2      | 0/2    | args     | kept     | kept     |
+| interleaved       | OK              | kept     | kept   | kept     | kept     | kept     |
+| full-summary      | DONE_ONLY       | kept     | kept   | args     | kept     | kept     |
+| item-only         | DONE_ONLY       | 0/2      | 0/2    | args     | kept     | kept     |
+| conflict          | STREAM_ORDER    | args     | args   | kept     | kept*    | args     |
+<!-- clients:end -->
 
-Choose a new directory under an existing parent for each saved report. The CLI reserves it before the first request. An interrupted run may leave an empty directory. `report` writes a Markdown draft to stdout. `replay` recomputes the decision from the saved observations without contacting a server. The original HTTP traffic is intentionally absent. Rerun a comparison to apply new wire checks to fresh responses. Use `--json` with `doctor`, `demo` or `replay` for the evidence alone.
+**kept** means calls, arguments, IDs and finish reason match the input. **0/2** counts calls returned and sent. **args** or **id** were lost or changed. **rejected** means the client raised an error. An asterisk means the client warned about the call or marked it invalid. PAI is Pydantic AI.
 
-## Reproduce a reported symptom offline
+Kept does not mean safe to run: a client can faithfully keep a duplicate ID or cut-off arguments. Read [how it was measured](docs/CLIENT_COMPATIBILITY.md) before drawing conclusions about a client.
 
-The [public incident guide](docs/REAL_WORLD_CASES.md) pairs seven historical reports with passing controls. Try a wrong finish reason, missing call identity or arguments that appear only at completion:
+## Check your own server
 
-```sh
-node src/cli.ts demo finish-stop
-node src/cli.ts demo missing-id
-node src/cli.ts demo done-only
-node --test tests/public-cases.test.ts
-```
-
-The demos are synthetic. The tests also read independent JSON and SSE reconstructions, not captured traffic. Neither checks whether a current release still exhibits the symptom.
-
-## Compare real SDKs offline
-
-The [client compatibility lab](docs/CLIENT_COMPATIBILITY.md) compares final objects from OpenAI Node, OpenAI Python and two Pydantic AI versions. In the same completion-only reconstruction, Pydantic AI 2.54.0 retained both IDs but lost the arguments. Version 2.55.0 kept both calls intact. This is a historical comparison, not a live model claim.
-
-After the separate development setup, run:
-
-```sh
-npm run test:clients
-npm run --silent clients
-npm run --silent clients -- --json
-```
-
-The matrix reports what each client returned, not whether a call should be executed. Missing Python environments are marked unverified. The product CLI and core test suite do not depend on Python.
-
-## Try a local endpoint
-
-This optional example assumes a running local endpoint on port 11434. Replace `YOUR_LOCAL_MODEL` with an installed model that supports tools. Pick a model served locally. A gateway may forward requests and incur charges.
+Use a model that is installed locally and supports tools. A gateway may forward the request and cost money.
 
 ```sh
-node src/cli.ts doctor --agent codex --base-url http://127.0.0.1:11434/v1 --model YOUR_LOCAL_MODEL --out local-run-01
+node src/cli.ts doctor --agent chat --base-url http://127.0.0.1:11434/v1 --model YOUR_MODEL --out run-01
+node src/cli.ts report run-01/bundle.json
 ```
 
-| Profile | What changes in the second pair |
+`doctor` sends a simple request and a harder one, each as JSON and as a stream. `--out` saves the evidence and an issue draft for you to review. Add `--runs 3` to see whether a failure repeats.
+
+| Profile | What the harder request adds |
 |---|---|
-| `codex` | A function is wrapped in a namespace on the Responses route |
-| `opencode` | A Chat Completions request asks for a sentence before the call |
-| `chat` | A Chat Completions request asks for two distinct colors in one turn |
-| `llama-cpp` | Same two-color test with `parallel_tool_calls: true` set on both pairs |
+| `codex` | A function inside a namespace, on the Responses API |
+| `opencode` | A sentence before the call |
+| `chat` | Two calls in one turn |
+| `llama-cpp` | Two calls with `parallel_tool_calls: true` |
 
-These are synthetic experiments inspired by agent integration problems. No agent is started. Each comparison makes four sequential requests with 15-second deadlines. It sends a fixed prompt, one inert function declaration and your model identifier. It never executes any returned tool. Only explicit IPv4 loopback addresses in the documented form are accepted.
+Profiles are small experiments inspired by integration problems. They do not start or certify the agents they are named after.
 
-### llama.cpp profile
-
-Try `node src/cli.ts demo llama-reused-id` offline. The synthetic SSE variant reports `DUPLICATE_ID`; the JSON variant and both controls pass. For a local llama-server configured for function calling with a suitable Jinja template, replace the placeholders:
-
-```sh
-node src/cli.ts doctor --agent llama-cpp --base-url http://127.0.0.1:PORT/v1 --model MODEL --runs 2
-```
-
-This profile requests parallel calls, not concurrent HTTP requests. The synthetic case is motivated by [a prior user report](https://github.com/ggml-org/llama.cpp/issues/27966), not proof of a current defect. No live llama-server was tested.
-
-## Check whether a failure repeats
-
-```sh
-node src/cli.ts doctor --agent codex --base-url http://127.0.0.1:11434/v1 --model YOUR_LOCAL_MODEL --runs 3 --out three-runs
-node src/cli.ts replay three-runs/bundle.json
-node src/cli.ts report three-runs/bundle.json
-```
-
-Only `doctor` accepts `--runs`. Omit it or use `--runs 1` for the original `tct/1` output. With 2–5 runs, the same comparison repeats sequentially, including blocked runs, with no retries. Five runs mean 20 requests and can take about five minutes.
-
-The `tct/series-1` bundle preserves all four observations per run. Markdown shows each outcome as a fraction of all runs and lists HTTP status and signal frequencies for each request slot. For example, `PASS 1/2 · FAIL 1/2 · REVIEW 0/2 · BLOCKED 0/2` means the failure occurred in one of two runs. The verdict is `INTERMITTENT`; the observations alone do not explain why.
-
-## Limits of these comparisons
-
-The `opencode` profile requests an introductory sentence but checks only the structured call. A pass does not show that the explanation came first or that a real OpenCode session followed that sequence.
-
-## Interpret results
-
-| Exit | Verdict for doctor or replay | Next step |
+| Exit | Verdict | What to do |
 |---|---|---|
-| 0 | PASS | Keep this run as a baseline |
-| 1 | FAIL | Look at the first differing slot and the observed contract |
-| 1 | REPEATABLE | Every run failed with the same HTTP status and signal in each corresponding slot |
-| 2 | BLOCKED or invalid input | Check local routing, model, deadline or file format |
-| 3 | INTERMITTENT | At least one run failed, but not all runs failed identically |
-| 3 | REVIEW | Repeat under the same conditions before inferring a cause |
+| 0 | PASS | Keep it as a baseline |
+| 1 | FAIL, REPEATABLE | Look at the first request that is not OK |
+| 2 | BLOCKED, or invalid input | Check the port, model and route, or the message on stderr |
+| 3 | REVIEW, INTERMITTENT | Repeat before you blame anything |
 
-For a series, PASS and BLOCKED require unanimous results. All other combinations without a FAIL produce REVIEW.
+## What needs what
 
-`DONE_ONLY` means the first nonempty function arguments appeared in a Responses completion event. A consumer that reads only deltas may miss them. This warrants review, not a claim that the provider is broken. Conflicting argument snapshots still fail.
+| Task | Node.js | npm install | Python |
+|---|:-:|:-:|:-:|
+| `demo`, `doctor`, `replay`, `report`, recorded `clients` | yes | – | – |
+| Core tests | yes | – | – |
+| Run the Node SDK checks | yes | yes | – |
+| Measure the full client matrix again | yes | yes | yes |
 
-If HTTP 200 yields `FORMAT`, check the response headers as well as the body. Each probe expects one matching `Content-Type` and an uncompressed response. A duplicate media type or unsupported content encoding is rejected even when the body looks valid.
+## Privacy
 
-The two requests in a pair are independent model generations. A mismatch is evidence about observed behavior. It cannot identify the component responsible without more information. The experimental profiles are narrower than full clients. No live model or installed agent has been certified.
+- `doctor` connects only to the `127.0.0.1` port you name. Nothing else opens a connection.
+- It reads no credentials and never runs a returned tool.
+- Bundles hold status codes and signal names. Prompts, arguments, IDs, model names, hosts and paths are left out.
 
-## Develop
+## Limits
 
-The [comparison with related projects](docs/COMPETITIVE_ANALYSIS.md) explains why SDK final objects matter in addition to wire checks. Run `node --test checks/clients/node.test.ts` after installing the development dependencies to exercise the real Node SDK against a disposable loopback server.
+- It checks a small part of Chat Completions and Responses with one harmless tool.
+- Two requests are two model generations. A difference shows what happened, not which component caused it.
+- The matrix was recorded on Windows with fixed versions. It says nothing about later releases.
+- No live model, server or full agent session has been tested.
 
-```sh
-node --version
-npm test
-```
+Other tools test servers, models and parsers. The [comparison with related projects](docs/COMPETITIVE_ANALYSIS.md) explains where this one fits.
 
-The suite uses in-memory examples and temporary loopback servers on ephemeral ports. Run `node --test tests/transport.test.ts` for just the HTTP boundary checks. No model or server installation is required. [Live Ollama verification is deferred](docs/LOCAL-CHECK.md); mock results are not a compatibility claim.
+## Learn more
 
-The Node runtime strips erasable TypeScript syntax. The CLI, demo and core tests require no dependency install. For development checks only:
+- [Incident guide](docs/REAL_WORLD_CASES.md): seven public reports, each with an offline demo
+- [Behavior and file formats](SPEC.md) and [architecture](ARCHITECTURE.md)
+- [Contributing](CONTRIBUTING.md), [support](SUPPORT.md) and [security](SECURITY.md)
+- [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md)
+- [한국어 안내](docs/ko/README.md)
 
-```sh
-npm ci --ignore-scripts --no-audit --no-fund
-npm run typecheck
-npm run test:sdk
-npm run test:pack
-```
-
-Type checking covers the source, tests and development checks without emitting files. The packaging check runs `npm pack --offline`. Its prepack hook compiles to the ignored `dist` directory. The check installs the archive in a temporary consumer, checks the file list and compares six demos through the installed command (`toolcall-triage.cmd` on Windows) with the source. The package remains private and nothing is published.
-
-- [Behavior and file format](SPEC.md)
-- [Architecture and limitations](ARCHITECTURE.md)
-- [Pinned Codex source comparison and offline SDK check](docs/CODEX-COMPARISON.md)
-- [Local Ollama procedure and current verification limits](docs/LOCAL-CHECK.md)
-- [Synthetic index collision regression draft](docs/INDEX-COLLISION-DRAFT.md)
-- [Contributor instructions](AGENTS.md) · [Claude Code entry point](CLAUDE.md)
-- [Tasks and acceptance criteria](TASKS.md) · [Roadmap](ROADMAP.md)
-- [Changelog](CHANGELOG.md) · Private development only; hosted checks are manual.
-- [Research review in Korean](docs/DECISIONS.ko.md)
-- [Baseline verification](docs/VERIFICATION.md)
-- [Apache 2.0 license text](LICENSE) · Release name and distribution are pending owner review.
+Licensed under [Apache 2.0](LICENSE).
