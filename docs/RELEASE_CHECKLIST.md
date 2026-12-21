@@ -11,6 +11,7 @@ For the first public release, `0.1.0`. A checked box was verified on the release
 - [x] No credential patterns or personal paths in tracked files or Git history
 - [x] Contribution, support, security and conduct documents, and issue templates
 - [x] `"private": true` still blocks an accidental `npm publish`
+- [x] [Live check](LIVE_VALIDATION.md) with one local server and model
 
 ## Owner decisions
 
@@ -18,7 +19,6 @@ For the first public release, `0.1.0`. A checked box was verified on the release
 - [ ] Decide whether `docs/internal/` stays. Removing it later does not remove it from history.
 - [ ] Confirm the name. The npm registry returned no package called `toolcall-triage` on 2026-12-22. That is not a reservation, and trademarks were not checked.
 - [ ] Choose who holds the npm package and the copyright line, if one is wanted
-- [ ] Decide whether the deferred live server check must happen before release
 
 ## On release day
 

@@ -1,6 +1,6 @@
 # Developer handoff
 
-**Checkpoint: 2026-12-22.** T01–T13 are complete except the live check in T04. Run `git status -sb` and `git log -3 --oneline` before editing. Follow [the shared workflow](../../AGENTS.md#private-project-workflow) to verify the remote before pushing.
+**Checkpoint: 2026-12-22.** T01–T13 are complete, including the [live check](../LIVE_VALIDATION.md) in T04. Run `git status -sb` and `git log -3 --oneline` before editing. Follow [the shared workflow](../../AGENTS.md#private-project-workflow) to verify the remote before pushing.
 
 **Next work:** the owner decisions and release-day steps in the [release checklist](../RELEASE_CHECKLIST.md). Nothing here authorizes publishing. Counts in the T09 sections are historical; the latest are in the [verification record](VERIFICATION.md).
 
@@ -18,9 +18,9 @@
 | T08 | Reconstructed seven historical incidents with four controls. Distinguished completion-only arguments from conflicting snapshots; added three demos. | `ccdc803`, `2c493d8` · [cases](../REAL_WORLD_CASES.md) |
 | T09 | Compared real consumer final objects for 15 fixed inputs across four pinned configurations. Added a separate Markdown/JSON lab. | `999ad64`, `3ae12a0` · [matrix and setup](../CLIENT_COMPATIBILITY.md) |
 
-### Why T04 is still open
+### T04 is complete
 
-The earlier readiness check found no installed local candidate advertising tool support. The owner chose to defer rather than download a model or substitute a remote one. Do not run live inference as part of onboarding. The mock tests establish how controls affect a verdict; they say nothing about which models work. Only the owner can reopen the [separate live procedure](LOCAL-CHECK.md).
+The owner approved one download, `qwen3:1.7b`, on 2026-12-22. [Live validation](../LIVE_VALIDATION.md) has the results. Another download, a remote model or a new live run needs approval again. When you validate against a real server, also pass the recorded responses through the pinned SDKs: an independent checker missed the same false `OK` as the validator.
 
 ## Decisions that matter when changing code
 
@@ -35,10 +35,10 @@ Run the [six local commands](../../CLAUDE.md#local-verification) before and afte
 
 | Check | Expected at 0.1.0 |
 |---|---|
-| Core | 117 tests: all pass on Linux; on Windows 116 pass and one Linux-only test is skipped |
+| Core | 122 tests: all pass on Linux; on Windows 121 pass and one Linux-only test is skipped |
 | Default demo | Intentional FAIL / FLAT_NAME, exit 0; `node src/cli.ts replay examples/namespace-flat/bundle.json` exits 1 |
 | TypeScript | Strict no-emit check passes independently of Node's loader |
-| SDK | Six checks pass, including decoder-level observations and the Node stream helper |
+| SDK | Seven checks pass, including decoder-level observations and the Node stream helper |
 | Package | 16 installed files; six demos and the recorded matrix match source output |
 | Client lab | 13 checks pass on Windows, including a comparison of a new measurement with `src/recorded.json` |
 
@@ -50,7 +50,7 @@ Run the [six local commands](../../CLAUDE.md#local-verification) before and afte
 - **Missing environments:** `TCT_CLIENT_ENVS` points to the parent of the two version directories, not a Python executable. A missing environment produces unverified rows and lab exit 3; the full regression suite must fail if required measurements are absent. A harness failure (exit 2) is not a client rejection. The [manual workflow](../../.github/workflows/test.yml) omits this Python-dependent suite.
 - **A useful first reproduction:** inspect `pydantic-9996` next to `full-summary`. With an empty summary both OpenAI finalizers returned zero calls. Filling just the summary restored two. Pydantic AI 2.54.0 retained IDs but lost arguments in both cases; 2.55.0 preserved both. Decoded events and final objects are different evidence.
 - **Comparison limits:** the lab compares calls in fixture order. A reordered pair may appear changed. Identical bodies do not imply identical request payloads or network chunking. The product's `opencode` experiment checks the structured call, not the order of explanatory prose.
-- **Unverified:** no full agent session, current provider defect, live model or production capture was established. The T09 lab was run on Windows, not Linux or macOS. LangChain was reviewed, not executed. See [related projects](../COMPETITIVE_ANALYSIS.md) for the scope of the comparison.
+- **Unverified:** no full agent session or production capture was tested, and only one live server and model. The T09 lab was run on Windows, not Linux or macOS. LangChain was reviewed, not executed. See [related projects](../COMPETITIVE_ANALYSIS.md) for the scope of the comparison.
 
 ## T10–T13 as delivered
 

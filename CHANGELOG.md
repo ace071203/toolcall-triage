@@ -10,8 +10,12 @@
 - `--version`, and a short view with a next step when the CLI runs in a terminal. `NO_COLOR` is respected.
 - Contribution, security, support and conduct guides, issue templates, a Korean user guide, a logo and a banner.
 
+- `doctor --timeout 1-600` sets the deadline per request. The default stays 15 seconds, and the terminal view explains a slow first answer.
+- [Live validation](docs/LIVE_VALIDATION.md) with one real local server and model.
+
 ### Changed
 
+- The probe no longer tells the model that its tool is never executed. A real model declined to call it for that reason.
 - Each kind of invalid input now has its own message and fix. Exit codes are unchanged, and input is still never repeated.
 - An installed package prints `toolcall-triage` in help and issue drafts instead of the checkout command.
 - Public documentation is in English. Development records moved to [docs/internal](docs/internal/TASKS.md).
@@ -20,6 +24,7 @@
 
 - Chat streams that repeat `id` as an empty string, or send a chunk with no choices, no longer fail. The pinned OpenAI Node helper accepts them. An empty function name is now `FORMAT` instead of `INDEX_COLLISION`.
 - Chat streams without a function type or with a wrong role no longer pass. Neither do Responses streams with an invalid response ID, two different response IDs, or items that appear only in the summary.
+- Responses streams that send text or reasoning deltas without opening the part no longer pass. A live server sent them, and a pinned SDK rejected them.
 - Closing the output pipe early no longer prints a stack trace with local paths.
 - `--out` always writes to the folder it created, also through a linked parent. Evidence files are read once with a fixed limit.
 - Many response headers can no longer hide a second `Content-Type`.

@@ -1,12 +1,12 @@
 # Local verification: one installed Ollama model
 
-**Status: unverified, deferred by the owner.** The owner will run this separately. Do not download a model or substitute a hosted one. The earlier readiness check found no local candidate advertising tool support. Keep versions and identifiers only in private notes outside Git.
+**Status: completed on 2026-12-22 with the owner's approval.** Results, versions and the model are in [live validation](../LIVE_VALIDATION.md). The procedure below stays as a reference. Do not download another model or substitute a hosted one without approval.
 
 ## Prerequisites
 
 On a service you control, confirm an already installed, local-only model advertises `tools` using [model details](https://docs.ollama.com/api/show). Do not substitute a cloud model or a forwarding gateway. The CLI does not discover endpoints or select a model. Check the [compatibility surface](https://docs.ollama.com/api/openai-compatibility) separately from the test result.
 
-## Future owner-run procedure
+## Procedure
 
 Replace the placeholders with the same port and local identifier in both commands. Use fresh directories under an existing, ignored `reports` directory.
 

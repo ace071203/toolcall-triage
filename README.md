@@ -6,7 +6,7 @@ An agent stops calling tools after an upgrade. The model looks fine, the server 
 
 It is for people who run OpenAI-compatible servers, maintain gateways or SDKs, or debug coding agents on local models.
 
-> **Development preview.** Not published to npm. Results come from hand-written fixtures and loopback servers, not from live models. This project is not affiliated with OpenAI, Vercel, Pydantic or any other project named here.
+> **Development preview.** Not published to npm. Most results come from hand-written fixtures. One local model server was [tested live](docs/LIVE_VALIDATION.md). This project is not affiliated with OpenAI, Vercel, Pydantic or any other project named here.
 
 ## Quick start
 
@@ -89,7 +89,9 @@ node src/cli.ts doctor --agent chat --base-url http://127.0.0.1:11434/v1 --model
 node src/cli.ts report run-01/bundle.json
 ```
 
-`doctor` sends a simple request and a harder one, each as JSON and as a stream. `--out` saves the evidence and an issue draft for you to review. Add `--runs 3` to see whether a failure repeats.
+`doctor` sends a simple request and a harder one, each as JSON and as a stream. `--out` saves the evidence and an issue draft for you to review. Add `--runs 3` to see whether a failure repeats, and `--timeout 60` if the model is slow or still loading.
+
+**Tried on a real server.** With Ollama 0.40.22 and `qwen3:1.7b`, single and parallel calls passed on Chat Completions. On the Responses API `doctor` found a stream that OpenAI's Node helper rejects, and calls that vanished when the function was in a namespace. [Read the full results](docs/LIVE_VALIDATION.md), including what they revealed about this tool.
 
 | Profile | What the harder request adds |
 |---|---|
@@ -127,7 +129,7 @@ Profiles are small experiments inspired by integration problems. They do not sta
 - It checks a small part of Chat Completions and Responses with one harmless tool.
 - Two requests are two model generations. A difference shows what happened, not which component caused it.
 - The matrix was recorded on Windows with fixed versions. It says nothing about later releases.
-- No live model, server or full agent session has been tested.
+- Only one server version and one small model were tested live. No full agent session was run.
 
 Other tools test servers, models and parsers. The [comparison with related projects](docs/COMPETITIVE_ANALYSIS.md) explains where this one fits.
 

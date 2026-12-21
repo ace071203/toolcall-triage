@@ -11,6 +11,6 @@ Tool Call Triage helps you find out whether a missing or broken tool call was ma
 
 **One finding.** For a stream whose arguments arrive only at completion, Pydantic AI 2.54.0 returned two calls without arguments and 2.55.0 returned both intact. The OpenAI Node and Python helpers returned no calls when the server's final summary was empty, which is what that summary said. None of them raised an error.
 
-**Know the limits.** Fixtures are written by hand, and the matrix was recorded on Windows. No live model or full agent was tested. Profiles named after agents are small experiments, and the project is not affiliated with any product it names.
+**Know the limits.** Fixtures are written by hand, and the matrix was recorded on Windows. One local server and one small model were [tested live](LIVE_VALIDATION.md); no full agent was run. Profiles named after agents are small experiments, and the project is not affiliated with any product it names.
 
 Requires Node.js 24.12 or later. No runtime dependencies.
