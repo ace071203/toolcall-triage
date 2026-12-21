@@ -18,8 +18,8 @@
 
 ### Fixed
 
-- Chat streams that repeat `id`, `type` or `name` as an empty string, or send a chunk with no choices, no longer fail. Real SDKs accept them.
-- Chat streams without a function type, with a wrong role, and Responses streams that mix two response IDs or add items only in the summary no longer pass.
+- Chat streams that repeat `id` as an empty string, or send a chunk with no choices, no longer fail. The pinned OpenAI Node helper accepts them. An empty function name is now `FORMAT` instead of `INDEX_COLLISION`.
+- Chat streams without a function type or with a wrong role no longer pass. Neither do Responses streams with an invalid response ID, two different response IDs, or items that appear only in the summary.
 - Closing the output pipe early no longer prints a stack trace with local paths.
 - `--out` always writes to the folder it created, also through a linked parent. Evidence files are read once with a fixed limit.
 - Many response headers can no longer hide a second `Content-Type`.

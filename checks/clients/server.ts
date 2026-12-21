@@ -1,12 +1,13 @@
 import { once } from 'node:events'
-import { createServer } from 'node:http'
+import { createServer, globalAgent } from 'node:http'
 import { cases, type Row } from './cases.ts'
 
 export type Fixture = Omit<typeof cases[number],'body'> & {body:string}
-// Node can route fetch through a proxy set at startup. Clearing process.env later
-// does not undo that, so refuse to measure instead of leaving loopback.
-export function proxied(env:NodeJS.ProcessEnv=process.env,flags=process.execArgv) {
-  return !!env.NODE_USE_ENV_PROXY || [...flags,env.NODE_OPTIONS??''].some(x=>x.includes('--use-env-proxy'))
+// Node can route requests through a proxy chosen at startup. Clearing process.env
+// later does not undo that, so refuse to measure instead of leaving loopback.
+// Read the resulting state; flags have several spellings and sources.
+export function proxied() {
+  return !!(globalAgent as {options?:{proxyEnv?:unknown}}).options?.proxyEnv
 }
 
 export async function serve(run:(port:number,fixtures:Fixture[])=>Promise<Row[]>) {

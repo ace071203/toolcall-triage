@@ -78,9 +78,9 @@ These labels name experiments. They do not establish that a specific client rele
 
 ### T11 clarifications
 
-- In a Chat delta, an empty string for `id`, `type`, `name` or `role` means the field was omitted, as `null` does. It never replaces an earlier value. A call whose ID was only ever empty is still `MISSING_ID`.
+- In a Chat delta, `null` for `id`, `type`, `name` or `role` means the field was omitted, and so does an empty `id`. A call whose ID was only ever empty is still `MISSING_ID`. An empty `type`, `name` or `role` is `FORMAT`, because the pinned OpenAI Node or Vercel client rejects each of them. The OpenAI Node stream helper also rejects a `null` name when the request declares a strict tool, so `OK` is not a promise that every client accepts the stream.
 - By the end of a Chat stream each call needs the type `function`. An explicit role other than `assistant` is `FORMAT` in JSON and streams.
-- All Responses lifecycle events that carry a response ID must agree. If any output item was streamed, the final output lists exactly the streamed items; an extra or missing item is `STREAM_ORDER`. The empty-summary exception from T08 still applies.
+- A Responses response ID may be omitted, as in reduced fixtures. If present it must be a nonempty string, or the signal is `FORMAT`. All lifecycle events that carry one must agree. If any output item was streamed, the final output lists exactly the streamed items; an extra or missing item is `STREAM_ORDER`. The empty-summary exception from T08 still applies.
 - Header count is not limited separately from header bytes, so a late duplicate `Content-Type` cannot be hidden.
 - A reader that closes the output pipe early does not change the exit code and produces no message. Evidence files are read once, up to 8192 bytes.
 

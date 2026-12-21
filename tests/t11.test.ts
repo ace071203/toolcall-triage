@@ -21,9 +21,11 @@ const args = (extra = {}, fn = {}) => chunk({tool_calls: [{index: 0, ...extra, f
 const chatCode = (...events: object[]) => code(chat, sse([...events, chunk({}, 'tool_calls')], 'data: [DONE]\n\n'))
 const start = chunk({role: 'assistant', tool_calls: [first]})
 
-test('Chat continuations may send empty identity fields or empty choices', () => {
+test('Chat continuations may send an empty ID or empty choices', () => {
   assert.equal(chatCode(start, args()), 'OK')
-  assert.equal(chatCode(start, args({id: '', type: ''}, {name: ''})), 'OK')
+  assert.equal(chatCode(start, args({id: ''})), 'OK')
+  assert.equal(chatCode(start, args({id: null, type: null}, {name: null})), 'OK')
+  for (const bad of [args({type: ''}), args({}, {name: ''}), chunk({role: ''})]) assert.equal(chatCode(start, bad), 'FORMAT')
   assert.equal(chatCode({choices: [], prompt_filter_results: []}, start, args()), 'OK')
   // A real second identity is still a collision, and an empty one is still missing.
   assert.equal(chatCode(start, args({id: 'b'})), 'INDEX_COLLISION')
@@ -38,25 +40,30 @@ test('Chat streams need a function type and an assistant role', () => {
   assert.equal(chatCode(chunk({role: 'user', tool_calls: [first]}), args()), 'FORMAT')
   const json = plan('opencode', 'control-json', 'x'), packet = example(json, 'healthy')
   const data = JSON.parse(packet.body)
-  data.choices[0].message.role = 'user'
-  assert.equal(examine(json, {...packet, body: JSON.stringify(data)}).code, 'FORMAT')
+  for (const role of ['user', '']) {
+    data.choices[0].message.role = role
+    assert.equal(examine(json, {...packet, body: JSON.stringify(data)}).code, 'FORMAT')
+  }
 })
 
 const call = {type: 'function_call', id: 'i0', call_id: 'c0', name: 'echo_color', arguments: '{"color":"blue"}', status: 'completed'}
 const note = {type: 'message', id: 'm0', content: []}
-function responses({index = 0, created = 'r', output = [call] as object[]} = {}) {
+function responses({index = 0, created = 'r' as unknown, done = 'r' as unknown, output = [call] as object[]} = {}) {
   return code(codex, sse([
     {type: 'response.created', response: {id: created, status: 'in_progress', output: []}},
     {type: 'response.output_item.added', output_index: index, item: {...call, arguments: '', status: 'in_progress'}},
     {type: 'response.function_call_arguments.delta', output_index: index, item_id: 'i0', delta: call.arguments},
     {type: 'response.function_call_arguments.done', output_index: index, item_id: 'i0', arguments: call.arguments},
     {type: 'response.output_item.done', output_index: index, item: call},
-    {type: 'response.completed', response: {id: 'r', status: 'completed', output}}
+    {type: 'response.completed', response: {id: done, status: 'completed', output}}
   ]))
 }
 test('Responses streams keep one response identity and one complete item list', () => {
   assert.equal(responses(), 'OK')
   assert.equal(responses({created: 'other'}), 'STREAM_ORDER')
+  assert.equal(responses({created: undefined, done: undefined}), 'OK')
+  assert.equal(responses({created: 42, done: 42}), 'FORMAT')
+  assert.equal(responses({done: ''}), 'FORMAT')
   assert.equal(responses({output: [call, {...note, id: 'i0'}]}), 'STREAM_ORDER')
   assert.equal(responses({output: [call, note]}), 'STREAM_ORDER')
   assert.equal(responses({index: 1, output: [note, call]}), 'STREAM_ORDER')
@@ -99,4 +106,11 @@ test('many headers cannot hide a second Content-Type', async () => {
     try { assert.equal((await probe(p, (server.address() as {port: number}).port)).code, expected, count + ' headers') }
     finally { server.close() }
   }
+})
+
+test('the evidence limit applies to the bytes read, not to the reported size',
+  {skip: process.platform !== 'linux' && 'needs a /proc file that reports size 0'}, () => {
+  const run = spawnSync(process.execPath, ['src/cli.ts', 'replay', '/proc/kallsyms'], {encoding: 'utf8'})
+  assert.equal(run.status, 2)
+  assert.match(run.stderr, /at most 8192 bytes/)
 })

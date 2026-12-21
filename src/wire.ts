@@ -24,9 +24,7 @@ function text(x: unknown): string {
   if (typeof x !== 'string') stop('FORMAT')
   return x
 }
-// Several servers repeat identity fields as empty strings in later deltas.
-function given(x: unknown): boolean { return x != null && x !== '' }
-function checkRole(x: unknown) { if (given(x) && x !== 'assistant') stop('FORMAT') }
+function checkRole(x: unknown) { if (x != null && x !== 'assistant') stop('FORMAT') }
 function marker(x: unknown): boolean {
   return typeof x === 'string' && /<(?:tool_call>|function=)/i.test(x)
 }
@@ -101,16 +99,18 @@ function chatStream(frames: string[]): Turn {
     for (const item of list(d.tool_calls ?? [])) {
       const t = object(item), key = index(t.index)
       const part: Obj = parts.get(key) ?? { arguments: '' }
-      if (given(t.type)) {
+      if (t.type != null) {
         if (t.type !== 'function') stop('FORMAT')
         part.type = t.type
       }
-      if (given(t.id)) {
+      // Clients skip an empty ID in a later delta, but not an empty type or name.
+      if (t.id != null && t.id !== '') {
         if (part.call_id !== undefined && part.call_id !== t.id) stop('INDEX_COLLISION')
         part.call_id = t.id
       }
       const f = object(t.function ?? {})
-      if (given(f.name)) {
+      if (f.name === '') stop('FORMAT')
+      if (f.name != null) {
         if (part.name !== undefined && part.name !== f.name) stop('INDEX_COLLISION')
         part.name = f.name
       }
@@ -148,7 +148,8 @@ function responseStream(p: Plan, frames: string[]): Turn {
     if (kind === 'response.incomplete') stop('INCOMPLETE')
     if (e.response !== undefined) {
       const {id} = object(e.response)
-      if (given(id)) {
+      if (id !== undefined) {
+        if (typeof id !== 'string' || !id) stop('FORMAT')
         if (responseId !== undefined && responseId !== id) stop('STREAM_ORDER')
         responseId = id
       }

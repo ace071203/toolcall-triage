@@ -91,7 +91,7 @@ Claude and Codex (`gpt-6.3-astra`) reviewed commit `1919277` separately. Codex c
 | High | An empty server summary was reported as client loss | Codex | `server-ambiguous` when the client returns zero calls |
 | High | Untyped calls, a wrong role, mixed response IDs and extra summary items passed | Codex | Stricter checks |
 | High | A closed output pipe printed a stack with local paths | Both | Stream error handler |
-| High | Empty `id` or `name` in later deltas was reported as `INDEX_COLLISION`; the OpenAI Node SDK rebuilt the call | Claude | Treated as omitted |
+| High | An empty `id` in later deltas was reported as `INDEX_COLLISION`; the OpenAI Node SDK rebuilt the call | Claude | Treated as omitted |
 | Medium | A chunk with no choices was `FORMAT` | Claude | Ignored |
 | Medium | Startup proxy settings could route lab traffic to a proxy | Codex | Refused before connecting |
 | Medium | `--out` could reserve one folder and write to another on POSIX | Codex | Resolve once after creation |
@@ -99,6 +99,14 @@ Claude and Codex (`gpt-6.3-astra`) reviewed commit `1919277` separately. Codex c
 | Low | More than 2000 headers could hide a duplicate `Content-Type` | Codex | No count limit; the byte limit remains |
 | Low | Vercel argument formatting could look like a loss; no recorded row was affected | Codex | Compare values |
 | Low | The corpus was read again after measuring | Codex | One snapshot |
+
+A second Codex review of `b525079` found four problems in these fixes. All were reproduced and corrected.
+
+- Claude had also accepted an empty `type`, `name` and `role`, after testing the SDK without the strict tool that the profile really sends. With it, the OpenAI Node SDK rejects the empty type and name, and the Vercel provider rejects the empty type and role. They are `FORMAT` now, and an SDK test uses the real request.
+- The proxy guard compared flag text and missed `--use_env_proxy`. It now reads Node's resulting state. A test counts connections to a temporary proxy.
+- An empty role in Chat JSON, and an empty or numeric Responses ID, still passed.
+
+The two-review limit was reached, so these last corrections were checked by tests and by Claude, not by a third Codex review. One gap remains untested: no test would notice if the lab CLI itself went back to building the corpus twice.
 
 Severities are ours. The 75 recorded observations did not change. The validator processed 96,000 mutated bodies without a crash, and 1 MiB hostile bodies finished within 100 ms. `npm audit` reported no known vulnerability on 2026-12-22, and all 36 development packages carry permissive licenses with no install scripts. Tracked files and Git history contained no credential pattern.
 

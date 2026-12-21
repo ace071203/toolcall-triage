@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import OpenAI from 'openai'
 import { Stream } from 'openai/core/streaming'
 import type { ResponseStreamEvent } from 'openai/resources/responses/responses'
 import { plan } from '../src/profiles.ts'
@@ -69,3 +70,35 @@ for (const [scenario, code, shape] of [
     assert.equal(examine(p, packet).code, code)
   })
 }
+
+test('Chat continuation fields: the validator next to the Node helper for the same request', async () => {
+  const p = plan('opencode', 'control-sse', 'synthetic')
+  const chunk = (delta: object, finish_reason: string | null = null) =>
+    ({id: 'c', object: 'chat.completion.chunk', created: 1, model: 'synthetic', choices: [{index: 0, delta, finish_reason}]})
+  const read = async (extra: object, fn: object, delta: object = {}) => {
+    const events = [
+      chunk({role: 'assistant', tool_calls: [{index: 0, id: 'a', type: 'function', function: {name: 'echo_color', arguments: ''}}]}),
+      chunk({...delta, tool_calls: [{index: 0, ...extra, function: {arguments: '{"color":"blue"}', ...fn}}]}),
+      chunk({}, 'tool_calls')
+    ]
+    const body = events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('') + 'data: [DONE]\n\n'
+    const client = new OpenAI({apiKey: 'synthetic', baseURL: 'http://127.0.0.1:1/v1', maxRetries: 0,
+      fetch: async () => new Response(body, {headers: {'Content-Type': 'text/event-stream'}})})
+    // The strict tool declaration matters: the helper checks identity only with it.
+    const {stream: _stream, ...payload} = p.payload
+    const accepted = await client.chat.completions.stream(payload as never).finalChatCompletion()
+      .then(r => r.choices[0].message.tool_calls?.length === 1, error => {
+        if (error instanceof OpenAI.OpenAIError) return false
+        throw error
+      })
+    return [examine(p, {status: 200, mime: 'text/event-stream', body}).code, accepted]
+  }
+  assert.deepEqual(await read({}, {}), ['OK', true])
+  assert.deepEqual(await read({id: ''}, {}), ['OK', true])
+  assert.deepEqual(await read({type: ''}, {}), ['FORMAT', false])
+  assert.deepEqual(await read({}, {name: ''}), ['FORMAT', false])
+  // Known differences. This helper skips an empty role, which the Vercel provider
+  // rejects. It rejects a null name, which the validator counts as omitted.
+  assert.deepEqual(await read({}, {}, {role: ''}), ['FORMAT', true])
+  assert.deepEqual(await read({}, {name: null}), ['OK', false])
+})
