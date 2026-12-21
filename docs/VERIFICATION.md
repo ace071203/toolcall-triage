@@ -68,6 +68,16 @@ Compared all 13 existing demos with T07 in both Markdown and JSON (26 identical 
 
 These checks used no captures, live model, agent session, remote workflow or upstream submission. They do not run the Python consumer from #9996 or verify a current provider release. T04 remains deferred.
 
+## T09 · Real consumer comparison
+
+Windows, Node 24.19.0, npm 11.17.0, Python 3.11.9. Baseline `2c493d8` passed 102 core tests and five offline SDK/profile tests. The new tests failed before the comparison modules existed. The first Python setup exposed an incompatible 3.24.0 SDK pin. Both isolated installations were checked with `pip check` and the shared pins were verified with `pip install --no-index` against the installed packages.
+
+- `npm test`: 102 passed. `npm run test:sdk`: five passed. Neither depends on the Python environments.
+- `npm run test:clients`: five additional tests passed. The [client comparison](CLIENT_COMPATIBILITY.md) covers 15 fixed inputs × four pinned configurations. The 60 observations are not 60 additional unit tests. Rejection is different from zero calls. The missing-environment test checks exit 3 and constant diagnostics without private markers.
+- `npm run typecheck`: TypeScript 5.9.3 passed separately. `npm run test:pack`: the 13-file package excluded the development harness and six installed demos matched the source. `npm run demo`: intentional FAIL / FLAT_NAME, exit 0.
+
+Review found that literal finish-label comparisons would flag normal Pydantic mappings. We retained the original labels and compared their equivalents. An additional control changed only the summary in the completion-only reconstruction. A request-count check rejects fabricated rows, and the public renderer rejects unknown worker statuses. No upstream SDK was changed. Vercel AI SDK and LangChain were source reviews only. T04 remains deferred; no live inference, remote CI or publication.
+
 ## Original baseline boundaries
 
 No live model, actual agent session, authenticated request or vendor SDK was used. Only the minimal application-specific contract was exercised. The Node runtime did not run a TypeScript type checker. GitHub-hosted workflows and registry availability were not tested. No artifact has been submitted to an upstream project.

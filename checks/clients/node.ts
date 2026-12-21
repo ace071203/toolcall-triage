@@ -27,7 +27,7 @@ export async function runNode(port:number) {
   // This check runs in its own CLI/test process, never in the product.
   const env = process.env
   try {
-    process.env = Object.fromEntries(Object.entries(env).filter(([key])=>!/^OPENAI_|_PROXY$/i.test(key)))
+    process.env = {}
     const rows=[]
     for(const c of cases) rows.push(compare('node',c,await consume(c,port)))
     return rows

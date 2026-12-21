@@ -4,7 +4,8 @@
 
 ### T09 — Cross-client observations
 
-- Added a development-only loopback comparison using OpenAI Node 7.80.0 finalizers. Reused seven historical cases and four controls; added synthetic item-only and conflicting-snapshot cases.
+- Added a [development-only loopback comparison](docs/CLIENT_COMPATIBILITY.md) using OpenAI Node 7.80.0, OpenAI Python 3.26.0 and Pydantic AI 2.54.0/2.55.0. Reused seven historical cases and four controls; added four synthetic variations.
+- Added Markdown and JSON field comparisons, separate handling for absent environments, and checks for the completion-only argument fix. No changes to the installed CLI or existing evidence formats.
 
 ### T08 — Public incident regressions
 

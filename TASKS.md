@@ -87,7 +87,8 @@
 - [x] Check incomplete and conflicting arguments, valid splits, replay, reporting, the offline SDK decoder and the installed CLI. Record [Windows results](docs/VERIFICATION.md).
 - T04 remains deferred. These checks do not establish current live compatibility.
 
-## T09 · Cross-client compatibility
+## T09 · Cross-client compatibility · complete
 
 - [x] Review [related projects](docs/COMPETITIVE_ANALYSIS.md) and compare the Node SDK's final objects with declared input fields, independently of the wire verdict.
-- [ ] Add the Python SDK and test Pydantic AI before and after the completion fix. Document CLI, JSON and Markdown results.
+- [x] Compare OpenAI Python 3.26.0 and Pydantic AI 2.54.0/2.55.0 with the same response bodies. Record CLI, JSON and Markdown [results and limitations](docs/CLIENT_COMPATIBILITY.md).
+- [x] Exercise 15 inputs across four pinned configurations, including an alternate final summary and interleaved calls. Keep development environments outside the runtime. Vercel AI SDK and LangChain were reviewed but not run; T04 remains deferred.

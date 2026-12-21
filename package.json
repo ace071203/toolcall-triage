@@ -24,6 +24,8 @@
     "typecheck": "tsc --project tsconfig.json",
     "test:pack": "node checks/pack.ts",
     "test:sdk": "node --test checks/sdk.test.ts",
+    "test:clients": "node --test checks/clients/*.test.ts",
+    "clients": "node checks/clients/cli.ts",
     "demo": "node src/cli.ts demo namespace-flat",
     "triage": "node src/cli.ts",
     "build": "tsc -p tsconfig.build.json",

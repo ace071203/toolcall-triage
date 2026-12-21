@@ -47,6 +47,20 @@ node --test tests/public-cases.test.ts
 
 The demos are synthetic. The tests also read independent JSON and SSE reconstructions, not captured traffic. Neither checks whether a current release still exhibits the symptom.
 
+## Compare real SDKs offline
+
+The [client compatibility lab](docs/CLIENT_COMPATIBILITY.md) compares final objects from OpenAI Node, OpenAI Python and two Pydantic AI versions. In the same completion-only reconstruction, Pydantic AI 2.54.0 retained both IDs but lost the arguments. Version 2.55.0 kept both calls intact. This is a historical comparison, not a live model claim.
+
+After the separate development setup, run:
+
+```sh
+npm run test:clients
+npm run --silent clients
+npm run --silent clients -- --json
+```
+
+The matrix reports what each client returned, not whether a call should be executed. Missing Python environments are marked unverified. The product CLI and core test suite do not depend on Python.
+
 ## Try a local endpoint
 
 This optional example assumes a running local endpoint on port 11434. Replace `YOUR_LOCAL_MODEL` with an installed model that supports tools. Pick a model served locally. A gateway may forward requests and incur charges.

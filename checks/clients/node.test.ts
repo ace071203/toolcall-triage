@@ -4,6 +4,10 @@ import { cases, compare, markdown } from './cases.ts'
 import { runNode } from './node.ts'
 import { serve } from './server.ts'
 
+test('a locally fabricated result without a fixture request is not a client observation', async () => {
+  await assert.rejects(serve(async()=>[compare('node',cases[0],'rejected')]),/request count/)
+})
+
 test('real Node finalizers consume controls; all public reconstructions are present', async () => {
   const rows = await serve(runNode)
   assert.equal(rows.length,cases.length)
@@ -33,4 +37,6 @@ test('the comparison checks field pairing and never renders untrusted fields', (
   assert.doesNotMatch(markdown([leak])+JSON.stringify(leak),/sk-test-marker|private|path/)
   assert.equal(compare('node',input,'unverified').result,'unverified')
   assert.equal(compare('node',input,'unsupported').result,'unsupported')
+  assert.equal(compare('node',input,{calls:[['a','{"color":"blue"}'.repeat(2)],input.calls[1]],finish:'tool_calls'}).args,'duplicated')
+  assert.throws(()=>compare('node',input,secret as never))
 })

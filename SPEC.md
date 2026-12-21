@@ -20,6 +20,15 @@ Only `http://127.0.0.1:PORT/v1` with optional trailing slash is accepted. PORT i
 
 A new `--out` directory receives `bundle.json` and `issue.md`. Its parent must exist. Existing folders are refused before any HTTP request. Interruption after reservation may leave a new empty directory. The normal console output is Markdown. `--json` writes the evidence document by itself.
 
+## T09 — Development comparison
+
+The checkout-only command `node checks/clients/cli.ts [--json]` runs a fixed corpus against pinned consumers. This separate program does not extend the installed CLI or the `tct/1` and `tct/series-1` evidence formats. It prints Markdown or a single JSON object with `schema: "tct/clients-1"` and `rows`. There is no report import or replay for this schema.
+
+- Each row identifies a pinned `client`, `version`, case `id`, `kind` (control, reconstructed or synthetic), fixed input description `expected`, `expectedCalls` and `expectedFinish`. For an unverified row the version is the target, not an observed installation.
+- `observedCalls` is a bounded count or null when unavailable. `args` and `ids` compare values in fixture order: preserved, lost, changed or unknown. Arguments may also be duplicated (the same string twice) or final-snapshot (the conflicting terminal value); IDs may be absent at source or generated. `finish` shows the observed termination label, other or unknown.
+- `handling` is returned, warning, exception or not-run. `result` states the first difference: count-differs, arguments-differ, identity-differs or finish-differs, otherwise matched. Rejected means a consumer exception, not a failed network request. Unsupported is reserved for an explicitly out-of-surface adapter case; unverified means not run. A match describes field fidelity, never protocol validity. Never copy raw arguments, IDs, URLs, paths or exception messages into a row.
+- Exit 0 means the comparison ran, 3 means missing Python environments, and 2 indicates invalid usage or a harness error. Regression tests fail on a missing required observation. See [client selection, setup and results](docs/CLIENT_COMPATIBILITY.md).
+
 ## Profiles and controls
 
 Each run uses one model and two input shapes. Slot order is fixed. Compare control JSON, control SSE, variant JSON, variant SSE. Only `stream` changes within a pair. The request content is a fresh synthetic task with `tool_choice=required`. The declared `echo_color` function has no handler. The control requests one call with `{"color":"blue"}`.

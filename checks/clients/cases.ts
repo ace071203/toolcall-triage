@@ -10,24 +10,38 @@ type Protocol = 'json' | 'chat' | 'responses'
 function sample(id:string, kind:Kind, protocol:Protocol, expected:string, calls:Pair[],
                 source=id, finish='tool_calls') {
   const suffix = protocol==='json' ? '.json' : '.sse'
-  const raw = readFileSync(new URL('../../tests/fixtures/t08/'+source+suffix,import.meta.url),'utf8')
   const meta = {id:'fixture',model:'synthetic',created:1}
   const body = () => {
+    const raw = readFileSync(new URL('../../tests/fixtures/t08/'+source+suffix,import.meta.url),'utf8')
     if (protocol==='json') {
       const data = JSON.parse(raw)
       data.choices[0].message.role = 'assistant'
       return JSON.stringify({...meta,object:'chat.completion',...data})
     }
     // Supply the same minimal SDK envelope once, before serving any consumer.
-    const events = raw.split(/\r?\n/).filter(x=>x.startsWith('data: ') && x!=='data: [DONE]')
-      .map(line=>JSON.parse(line.slice(6)))
+    const frames = raw.split(/\r?\n/).filter(x=>x.startsWith('data: ')).map(line=>line.slice(6))
+    if (protocol==='chat' && frames.pop()!=='[DONE]') throw new Error('Missing fixture terminator')
+    const events = frames.map(line=>JSON.parse(line))
     if (protocol==='chat') {
+      if (id==='interleaved') {
+        const tails = events.slice(0,2).map(e=>{
+          const call=e.choices[0].delta.tool_calls[0]
+          const text=call.function.arguments
+          call.function.arguments=text.slice(0,5)
+          const tail={index:call.index,function:{arguments:text.slice(5)}}
+          return {choices:[{index:0,finish_reason:null,delta:{tool_calls:[tail]}}]}
+        })
+        events.splice(2,0,...tails.reverse())
+      }
       for (const e of events) Object.assign(e,meta,{object:'chat.completion.chunk'})
       events[0].choices[0].delta.role = 'assistant'
     } else {
       const header = {id:'resp_fixture',object:'response',model:'synthetic',created_at:1}
       Object.assign(events.at(-1).response,header)
       events.unshift({type:'response.created',response:{...header,output:[],status:'in_progress'}})
+      if (id==='full-summary') {
+        events.at(-1).response.output=events.filter(e=>e.type==='response.output_item.done').map(e=>e.item)
+      }
       if (id==='item-only') {
         for (const e of events.filter(e=>e.type==='response.function_call_arguments.done'))
           events.splice(events.indexOf(e),1)
@@ -44,7 +58,7 @@ function sample(id:string, kind:Kind, protocol:Protocol, expected:string, calls:
     return events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join('')+
       (protocol==='chat' ? 'data: [DONE]\n\n' : '')
   }
-  return {id,kind,protocol,expected,calls,finish:protocol==='responses'?'completed':finish,body:body()}
+  return {id,kind,protocol,expected,calls,finish:protocol==='responses'?'completed':finish,body}
 }
 const parallel: Pair[] = [...response,['call_1',green]]
 export const cases = [
@@ -59,6 +73,8 @@ export const cases = [
   sample('vllm-31437','reconstructed','chat','no-identity',[[undefined,blue]]),
   sample('llama-20198','reconstructed','json','object-value',[['a',{color:'blue'}]]),
   sample('pydantic-9996','reconstructed','responses','two-final-only',parallel),
+  sample('interleaved','synthetic','chat','overlapping-splits',pair,'control-pair'),
+  sample('full-summary','synthetic','responses','two-final-with-summary',parallel,'pydantic-9996'),
   sample('item-only','synthetic','responses','two-item-only',parallel,'pydantic-9996'),
   sample('conflict','synthetic','responses','delta-vs-final',response,'control-responses')
 ]
@@ -78,9 +94,14 @@ export function compare(key:Client, sample:Sample, obs:Observation) {
   const [client,version] = clients[key]
   const {id,kind,expected,calls} = sample
   const base = {client,version,id,kind,expected,expectedCalls:calls.length,expectedFinish:sample.finish}
-  if(typeof obs==='string') return {...base,observedCalls:null,args:'unknown',ids:'unknown',finish:'unknown',
-    handling:obs==='rejected'?'exception':'not-run',result:obs}
+  if(typeof obs==='string') {
+    if(!['unverified','unsupported','rejected'].includes(obs)) throw new Error('Unknown worker status')
+    return {...base,observedCalls:null,args:'unknown',ids:'unknown',finish:'unknown',
+      handling:obs==='rejected'?'exception':'not-run',result:obs}
+  }
   const actual=obs.calls
+  if(!Array.isArray(actual) || actual.length>16 || actual.some(c=>!Array.isArray(c)||c.length!==2))
+    throw new Error('Invalid worker output')
   const all = (index:number) => calls.length===actual.length && calls.every((c,i)=>equal(c[index],actual[i][index]))
   const missing = (v:unknown)=>v==null || v===''
   const ids = calls.every(c=>missing(c[0])) ? (actual.some(c=>!missing(c[0]))?'generated':'absent')
@@ -88,11 +109,14 @@ export function compare(key:Client, sample:Sample, obs:Observation) {
   const args = all(1)?'preserved': !actual.length || actual.some(c=>missing(c[1]))?'lost'
     : actual.some((c,i)=>typeof calls[i]?.[1]==='string' && c[1]===String(calls[i][1]).repeat(2))?'duplicated'
     : id==='conflict' && actual.length===1 && actual[0][1]===green?'final-snapshot':'changed'
-  const finish = ['tool_calls','completed','stop','length','content_filter'].find(f=>f===obs.finish) ?? 'other'
+  const finish = ['tool_call','tool_calls','completed','stop','length','content_filter'].find(f=>f===obs.finish) ?? 'other'
+  // Pydantic exposes a FinishReason, not the provider's Responses status.
+  const equivalent = client==='Pydantic AI' &&
+    ((sample.finish==='completed' && finish==='stop') || (sample.finish==='tool_calls' && finish==='tool_call'))
   const result = obs.calls.length!==calls.length ? 'count-differs'
     : args!=='preserved' ? 'arguments-differ'
     : ids!=='preserved' && ids!=='absent' ? 'identity-differs'
-    : finish!==sample.finish ? 'finish-differs' : 'matched'
+    : finish!==sample.finish && !equivalent ? 'finish-differs' : 'matched'
   return {...base,observedCalls:actual.length,args,ids,finish,handling:obs.warning?'warning':'returned',result}
 }
 export type Row = ReturnType<typeof compare>
