@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Developer handoff
+
+- Added a [Claude Code entry point](CLAUDE.md) and [T09 checkpoint](docs/HANDOFF.md). Clarified the distinction between the product CLI and the development-only client lab.
+
 ### T09 — Cross-client observations
 
 - Added a [development-only loopback comparison](docs/CLIENT_COMPATIBILITY.md) using OpenAI Node 7.80.0, OpenAI Python 3.26.0 and Pydantic AI 2.54.0/2.55.0. Reused seven historical cases and four controls; added four synthetic variations.

@@ -1,6 +1,6 @@
 # Architecture · v0.1 development baseline
 
-One TypeScript process handles a single command. All data moves from a source through validation into a minimal report. The local service and its output are untrusted. No data store or agent runtime is required.
+One TypeScript process handles each product CLI command. Data moves from a source through validation into a minimal report. The local service and its output are untrusted. No data store or agent runtime is required. The development-only client lab runs separately.
 
 ## Runtime boundaries
 
@@ -20,6 +20,12 @@ One TypeScript process handles a single command. All data moves from a source th
 1. **Demo** builds packets from authored scenarios. It shares the production validation path and never opens a socket.
 2. **Doctor** uses one explicit local port. The packet lives in memory only. Each of 1–5 sequential comparisons produces four observations. An unsuccessful POST also produces a row.
 3. **Replay and report** read only a small local evidence file. No request is rebuilt from an untrusted field. The same assessment function powers all paths.
+
+## Development-only client lab
+
+The [lab CLI](checks/clients/cli.ts) runs outside the installed product. The [case definitions](checks/clients/cases.ts) declare input expectations independently of wire verdicts. A [disposable server](checks/clients/server.ts) builds each response once and checks request counts. The [Node adapter](checks/clients/node.ts) runs in process; isolated [Python workers](checks/clients/consumer.py) return synthetic observations over a private pipe. The comparator publishes only bounded fields in Markdown or `tct/clients-1` JSON. This output is not a product replay bundle.
+
+The [SDK checks](checks/sdk.test.ts) test a different boundary: decoding events does not establish what a client returns after assembling them. See the [client guide](docs/CLIENT_COMPATIBILITY.md) for the pinned versions and known differences.
 
 ## Evidence and confidence
 

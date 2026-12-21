@@ -1,5 +1,9 @@
 # Development preview · verification
 
+For the latest combined local checks, see the [T09 handoff baseline](HANDOFF.md#verification-baseline). Counts below are historical snapshots, not additive.
+
+## Original baseline · T00
+
 Local baseline checked on 2026-12-21 with Node 24.24.0 on Linux. The source files run with the built-in Node TypeScript loader.
 
 | Test group | Checks | Scope |

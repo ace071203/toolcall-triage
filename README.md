@@ -2,9 +2,9 @@
 
 Compare a simple local tool call with a harder one. Inspect four observations and get a small report that you can review before filing an issue.
 
-**Development preview** · Node.js 24.12+ · No installation, API key, GPU or cloud service required for examples and tests.
+**Development preview** · Node.js 24.12+ · The examples and core tests need no dependency installation, API key, GPU or cloud service. SDK and package checks require development dependencies.
 
-The [original Korean handoff](CODEX_START.md) describes the T01 request. See [TASKS.md](TASKS.md) for current progress.
+Continuing development? Start with the [T09 handoff and proposed next steps](docs/HANDOFF.md) and [task history](TASKS.md). The [original Korean handoff](CODEX_START.md) describes T01 only.
 
 ## Try a known failure
 
@@ -150,7 +150,7 @@ Type checking covers the source, tests and development checks without emitting f
 - [Pinned Codex source comparison and offline SDK check](docs/CODEX-COMPARISON.md)
 - [Local Ollama procedure and current verification limits](docs/LOCAL-CHECK.md)
 - [Synthetic index collision regression draft](docs/INDEX-COLLISION-DRAFT.md)
-- [Contributor instructions](AGENTS.md)
+- [Contributor instructions](AGENTS.md) · [Claude Code entry point](CLAUDE.md)
 - [Tasks and acceptance criteria](TASKS.md) · [Roadmap](ROADMAP.md)
 - [Changelog](CHANGELOG.md) · Private development only; hosted checks are manual.
 - [Research review in Korean](docs/DECISIONS.ko.md)

@@ -92,3 +92,5 @@
 - [x] Review [related projects](docs/COMPETITIVE_ANALYSIS.md) and compare the Node SDK's final objects with declared input fields, independently of the wire verdict.
 - [x] Compare OpenAI Python 3.26.0 and Pydantic AI 2.54.0/2.55.0 with the same response bodies. Record CLI, JSON and Markdown [results and limitations](docs/CLIENT_COMPATIBILITY.md).
 - [x] Exercise 15 inputs across four pinned configurations, including an alternate final summary and interleaved calls. Keep development environments outside the runtime. Vercel AI SDK and LangChain were reviewed but not run; T04 remains deferred.
+
+The [developer handoff](docs/HANDOFF.md) records the verified baseline and proposed T10–T13 sequence. No later phase is marked complete.
