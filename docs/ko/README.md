@@ -4,16 +4,18 @@
 
 `doctor`는 로컬 서버에 시험 요청을 보내 응답 형식을 검사합니다. `clients`는 고정된 입력 15개를 SDK 구성 5개로 미리 측정한 결과를 보여 줍니다. 내 서버의 응답을 SDK로 보내지는 않습니다. 로컬 모델 서버, 게이트웨이, SDK, 코딩 에이전트를 다루는 개발자를 위한 도구입니다.
 
-> 개발 미리보기 버전입니다. npm에 게시하지 않았습니다. 결과는 대부분 직접 만든 예제에서 얻었습니다. 실제 모델은 Ollama와 `qwen3:1.7b` 한 조합만 [검증했습니다(영문)](../LIVE_VALIDATION.md). 문서에 나오는 다른 제품과 제휴 관계가 없습니다.
+> 초기 버전입니다. 결과는 대부분 직접 만든 예제에서 얻었습니다. 실제 모델은 Ollama와 `qwen3:1.7b` 한 조합만 [검증했습니다(영문)](../LIVE_VALIDATION.md). 문서에 나오는 다른 제품과 제휴 관계가 없습니다.
 
 ## 시작하기
 
-Node.js 24.12 이상만 있으면 됩니다. 패키지 설치, API 키, GPU, Python은 필요 없습니다.
+Node.js 24.12 이상만 있으면 됩니다. API 키, GPU, Python은 필요 없습니다.
 
 ```sh
-node src/cli.ts demo namespace-flat
-node src/cli.ts clients
+npx toolcall-triage demo namespace-flat
+npx toolcall-triage clients
 ```
+
+저장소를 복제했다면 `npx toolcall-triage` 대신 `node src/cli.ts`를 쓰세요. 설치 없이 똑같이 동작합니다.
 
 첫 명령은 일부러 실패하는 예제를 보여 줍니다. 예제를 정상적으로 출력했으므로 종료 코드는 0입니다. 두 번째 명령은 저장된 SDK 비교표를 보여 주며, 그 자리에서 다시 측정하지는 않습니다.
 
@@ -22,8 +24,8 @@ node src/cli.ts clients
 도구 호출을 지원하는 로컬 모델을 쓰세요. 게이트웨이는 요청을 외부로 보내 비용이 생길 수 있습니다.
 
 ```sh
-node src/cli.ts doctor --agent chat --base-url http://127.0.0.1:11434/v1 --model YOUR_MODEL --out run-01
-node src/cli.ts report run-01/bundle.json
+npx toolcall-triage doctor --agent chat --base-url http://127.0.0.1:11434/v1 --model YOUR_MODEL --out run-01
+npx toolcall-triage report run-01/bundle.json
 ```
 
 모델이 느리거나 처음 로딩 중이면 `--timeout 60`을 추가하세요. 기본 제한은 요청당 15초입니다.

@@ -11,14 +11,12 @@ For the first public release, `0.1.0`. A checked box was verified. An open box s
 - [x] No credential patterns or personal paths in tracked files or Git history
 - [x] Internal planning notes removed. Technical records stay in [docs/internal](internal/HANDOFF.md).
 - [x] Contribution, support, security and conduct documents, and issue templates
-- [x] `"private": true` still blocks an accidental `npm publish`
 - [x] [Live check](LIVE_VALIDATION.md) with one local server and model
 
 ## Owner decisions
 
 - [x] Make the repository public. Approved and done on 2026-12-22, with the full Git history.
-- [ ] Confirm the name. The npm registry returned no package called `toolcall-triage` on 2026-12-22. That is not a reservation, and trademarks were not checked.
-- [ ] Decide whether and when to publish to npm, and who holds the package.
+- [x] Publish 0.1.0 to npm from the account `ace071203`. Approved on 2026-12-22. Trademarks were not checked.
 
 ## Repository settings
 
@@ -38,11 +36,16 @@ Set on 2026-12-22, when the repository became public.
 
 For each version, run every command in [Verification](#verification) from a fresh clone. Tag that commit, then create the GitHub release from the [release notes](RELEASE_NOTES_0.1.0.md). Links in the notes point to the tag.
 
-If you also publish to npm:
+### npm
 
-1. [ ] Remove `"private": true`, and update `checks/pack.ts`, which asserts it.
-2. [ ] Publish with two-factor authentication. Then install the package in an empty folder and run `npx toolcall-triage demo namespace-flat`.
-3. [ ] Replace the preview note and the clone instructions in the README with the npm command.
+- [x] The package is publishable, and the README shows the `npx` commands.
+- [x] `npm publish --dry-run` lists only the expected files. The three README commands ran from a clean cache against a disposable local registry.
+
+For each version:
+
+1. Sign in with an npm account that uses two-factor authentication. **npm publishes the account's email address with every version, and later changes do not remove it.**
+2. Commit and push first, because the npm page takes its banner and links from the repository.
+3. Run `npm publish`. Then run `npx toolcall-triage demo namespace-flat` in an empty folder and check the package page.
 
 If something is wrong after publishing, deprecate the version and release a fix. Do not reuse a version number.
 

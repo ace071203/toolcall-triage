@@ -2,7 +2,7 @@
 
 ## 0.1.0 (2026-12-22)
 
-First public release, on GitHub only. Not published to npm.
+First public release. The npm package adds install instructions and package metadata to the `v0.1.0` tag; its behavior is the same.
 
 ### Added
 

@@ -6,16 +6,14 @@ An agent stops calling tools after an upgrade. The model looks fine, the server 
 
 It is for people who run OpenAI-compatible servers, maintain gateways or SDKs, or debug coding agents on local models.
 
-> **Development preview.** Not published to npm. Most results come from hand-written fixtures. One local model server was [tested live](docs/LIVE_VALIDATION.md). This project is not affiliated with OpenAI, Vercel, Pydantic or any other project named here.
+> **Early release.** Most results come from hand-written fixtures. One local model server was [tested live](docs/LIVE_VALIDATION.md). This project is not affiliated with OpenAI, Vercel, Pydantic or any other project named here.
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org/) 24.12 or later. No install, API key, GPU or Python.
+You need [Node.js](https://nodejs.org/) 24.12 or later. No API key, GPU or Python. The package has no dependencies.
 
 ```sh
-git clone https://github.com/ace071203/toolcall-triage.git
-cd toolcall-triage
-node src/cli.ts demo namespace-flat
+npx toolcall-triage demo namespace-flat
 ```
 
 ```text
@@ -54,7 +52,7 @@ Every setup answered without an error. Only comparing the returned calls shows w
 - **The server contradicted itself.** It completed two calls and then sent an empty final summary. The OpenAI helpers return that summary, so the lab reports them as `server-ambiguous` and does not blame them.
 - **Pydantic AI 2.54.0 lost the arguments**, even when we filled in the summary. 2.55.0 keeps them for the same bytes.
 
-See all 15 inputs offline with `node src/cli.ts clients`:
+See all 15 inputs offline with `npx toolcall-triage clients`:
 
 <!-- clients:start -->
 | Case              | Wire signal     | Node     | Python | PAI 2.54 | PAI 2.55 | Vercel   |
@@ -85,8 +83,8 @@ Kept does not mean safe to run: a client can faithfully keep a duplicate ID or c
 Use a model that is installed locally and supports tools. A gateway may forward the request and cost money.
 
 ```sh
-node src/cli.ts doctor --agent chat --base-url http://127.0.0.1:11434/v1 --model YOUR_MODEL --out run-01
-node src/cli.ts report run-01/bundle.json
+npx toolcall-triage doctor --agent chat --base-url http://127.0.0.1:11434/v1 --model YOUR_MODEL --out run-01
+npx toolcall-triage report run-01/bundle.json
 ```
 
 `doctor` sends a simple request and a harder one, each as JSON and as a stream. `--out` saves the evidence and an issue draft for you to review. Add `--runs 3` to see whether a failure repeats, and `--timeout 60` if the model is slow or still loading.
@@ -109,9 +107,17 @@ Profiles are small experiments inspired by integration problems. They do not sta
 | 2 | BLOCKED, or invalid input | Check the port, model and route, or the message on stderr |
 | 3 | REVIEW, INTERMITTENT | Repeat before you blame anything |
 
-## What needs what
+## Run from source
 
-| Task | Node.js | npm install | Python |
+The same commands work in a checkout without an install. Replace `npx toolcall-triage` with `node src/cli.ts`:
+
+```sh
+git clone https://github.com/ace071203/toolcall-triage.git
+cd toolcall-triage
+node src/cli.ts demo namespace-flat
+```
+
+| Task | Node.js | `npm ci` | Python |
 |---|:-:|:-:|:-:|
 | `demo`, `doctor`, `replay`, `report`, recorded `clients` | yes | – | – |
 | Core tests | yes | – | – |

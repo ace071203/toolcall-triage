@@ -1,7 +1,6 @@
 {
   "name": "toolcall-triage",
   "version": "0.1.0",
-  "private": true,
   "files": [
     "dist/cli.js",
     "dist/clients.js",
@@ -25,7 +24,11 @@
     "function-calling",
     "openai-compatible",
     "llm",
+    "local-llm",
+    "ollama",
+    "llama-cpp",
     "sse",
+    "streaming",
     "debugging",
     "compatibility",
     "cli"
