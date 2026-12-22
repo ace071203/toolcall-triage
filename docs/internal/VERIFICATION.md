@@ -130,6 +130,8 @@ Completed after the 0.1.0 candidate was prepared. [Live validation](../LIVE_VALI
 
 The validator change, the probe text, `--timeout` and their tests were made by Claude. Codex did not review them. Final local checks: 121 core tests passed on Windows with one Linux-only skip, 122 on Ubuntu; seven SDK checks and the package check passed on both; 13 client lab checks passed on Windows with 75 unchanged observations.
 
+An external review patch then tightened the text part lifecycle. Claude reviewed it before applying: the new tests fail on the previous validator, and 176 recorded live responses kept their signals. In a comparison with the Node and Vercel SDKs, both accepted a delta after completion that this validator rejects, so those rules are stricter than the tested clients. Local checks after the patch: 122 core tests on Windows with one Linux-only skip, 123 on Ubuntu; the other counts are unchanged.
+
 ## Original baseline boundaries
 
 No live model, actual agent session, authenticated request or vendor SDK was used. Only the minimal application-specific contract was exercised. The Node runtime did not run a TypeScript type checker. GitHub-hosted workflows and registry availability were not tested. No artifact has been submitted to an upstream project.

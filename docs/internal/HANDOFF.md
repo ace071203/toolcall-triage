@@ -35,7 +35,7 @@ Run the [six local commands](../../CLAUDE.md#local-verification) before and afte
 
 | Check | Expected at 0.1.0 |
 |---|---|
-| Core | 122 tests: all pass on Linux; on Windows 121 pass and one Linux-only test is skipped |
+| Core | 123 tests: all pass on Linux; on Windows 122 pass and one Linux-only test is skipped |
 | Default demo | Intentional FAIL / FLAT_NAME, exit 0; `node src/cli.ts replay examples/namespace-flat/bundle.json` exits 1 |
 | TypeScript | Strict no-emit check passes independently of Node's loader |
 | SDK | Seven checks pass, including decoder-level observations and the Node stream helper |

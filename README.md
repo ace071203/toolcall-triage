@@ -1,8 +1,8 @@
 <p align="center"><img src="docs/assets/banner.svg" alt="Tool Call Triage: malformed on the wire, or lost in the client?" width="900"></p>
 
-**When a tool call goes missing, find out whether the server sent it wrong or the client dropped it.**
+**Check a local server's tool calls and compare how SDKs handle the same test responses.**
 
-An agent stops calling tools after an upgrade. The model looks fine, the server returns 200, and the SDK hands you an empty list. Tool Call Triage checks the response format on its own, and shows what real SDK versions return for exactly the same bytes.
+An agent stops calling tools after an upgrade. The model looks fine, the server returns 200, and the SDK hands you an empty list. Use `doctor` to probe a local server with synthetic requests. Use `clients` to browse a separate, recorded comparison of 15 fixed inputs across five SDK configurations. It does not send your live traffic to those SDKs.
 
 It is for people who run OpenAI-compatible servers, maintain gateways or SDKs, or debug coding agents on local models.
 
@@ -91,7 +91,7 @@ node src/cli.ts report run-01/bundle.json
 
 `doctor` sends a simple request and a harder one, each as JSON and as a stream. `--out` saves the evidence and an issue draft for you to review. Add `--runs 3` to see whether a failure repeats, and `--timeout 60` if the model is slow or still loading.
 
-**Tried on a real server.** With Ollama 0.40.22 and `qwen3:1.7b`, single and parallel calls passed on Chat Completions. On the Responses API `doctor` found a stream that OpenAI's Node helper rejects, and calls that vanished when the function was in a namespace. [Read the full results](docs/LIVE_VALIDATION.md), including what they revealed about this tool.
+**Tried on a real server.** With Ollama 0.40.22 and `qwen3:1.7b`, single and parallel calls passed on Chat Completions. On the Responses API `doctor` found a stream that OpenAI's Node helper rejects, and no visible call when the function was in a namespace. [Read the full results](docs/LIVE_VALIDATION.md), including what they revealed about this tool.
 
 | Profile | What the harder request adds |
 |---|---|

@@ -108,12 +108,12 @@ test('Responses text parts: the Node helper rejects the same unopened part as th
   const p = plan('codex', 'control-sse', 'synthetic')
   const envelope = {id: 'r', object: 'response', created_at: 1, model: 'synthetic'}
   const call = {type: 'function_call', id: 'f', call_id: 'c', name: 'echo_color', arguments: '{"color":"blue"}', status: 'completed'}
-  const read = async (kind: 'reasoning' | 'message', opened: boolean) => {
+  const read = async (kind: 'reasoning' | 'message', opened: boolean, variant = 'normal') => {
     const summary = kind === 'reasoning', text = 'x'
     const part = summary ? {type: 'summary_text', text} : {type: 'output_text', text, annotations: []}
     const item = summary ? {type: kind, id: 'i', summary: [part]} : {type: kind, id: 'i', role: 'assistant', status: 'completed', content: [part]}
     const at = {item_id: 'i', output_index: 0, [summary ? 'summary_index' : 'content_index']: 0}
-    const events = [
+    const events: Record<string,unknown>[] = [
       {type: 'response.created', response: {...envelope, status: 'in_progress', output: []}},
       {type: 'response.output_item.added', output_index: 0, item: {...item, [summary ? 'summary' : 'content']: []}},
       ...(opened ? [{type: summary ? 'response.reasoning_summary_part.added' : 'response.content_part.added', ...at, part: {...part, text: ''}}] : []),
@@ -124,8 +124,13 @@ test('Responses text parts: the Node helper rejects the same unopened part as th
       {type: 'response.function_call_arguments.done', output_index: 1, item_id: 'f', arguments: call.arguments},
       {type: 'response.output_item.done', output_index: 1, item: call},
       {type: 'response.completed', response: {...envelope, status: 'completed', output: [item, call]}}
-    ].map((e, sequence_number) => ({...e, sequence_number}))
-    const body = events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('')
+    ]
+    // Renumber after each edit to isolate part ordering from sequence numbers.
+    if (variant === 'early') [events[1],events[2]] = [events[2],events[1]]
+    if (variant === 'foreign') Object.assign(events[3], {item_id:'other'})
+    if (variant === 'duplicate') events.splice(3,0,events[2])
+    if (variant === 'orphan') events.splice(5,0,...events.slice(2,4).map(e => ({...e, output_index:99})))
+    const body = events.map((e, sequence_number) => ({...e, sequence_number})).map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('')
     const client = new OpenAI({apiKey: 'synthetic', baseURL: 'http://127.0.0.1:1/v1', maxRetries: 0,
       fetch: async () => new Response(body, {headers: {'Content-Type': 'text/event-stream'}})})
     const accepted = await client.responses.stream({model: 'synthetic', input: 'offline'}).finalResponse()
@@ -138,5 +143,8 @@ test('Responses text parts: the Node helper rejects the same unopened part as th
   for (const kind of ['reasoning', 'message'] as const) {
     assert.deepEqual(await read(kind, true), ['OK', true], kind)
     assert.deepEqual(await read(kind, false), ['STREAM_ORDER', false], kind)
+    for (const variant of ['early','foreign','duplicate','orphan']) {
+      assert.deepEqual(await read(kind,true,variant), ['STREAM_ORDER', false], kind + '/' + variant)
+    }
   }
 })

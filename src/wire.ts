@@ -141,7 +141,8 @@ function responseStream(p: Plan, frames: string[]): Turn {
   // All output types share one index space and one added -> done lifecycle.
   const items = new Map<number, {item: Obj, finalArgs?: string, done: boolean}>()
   const itemIds = new Set<string>()
-  const openParts = new Set<string>()
+  // Retain closed keys to prevent reopening the same part.
+  const textParts = new Map<string, 'open' | 'closed'>()
   let callCount = 0, doneOnly = 0, responseId: unknown
   let final: Turn | undefined
   for (const [position, raw] of frames.entries()) {
@@ -225,12 +226,19 @@ function responseStream(p: Plan, frames: string[]): Turn {
         if (part.item.arguments !== '' && e.arguments !== part.item.arguments) stop('STREAM_ORDER')
         part.finalArgs = e.arguments
       }
-    } else if (/^response\.(content_part|reasoning_summary_part)\.added$/.test(kind)) {
-      openParts.add(partKey(e, kind))
-    } else if (/^response\.(output_text|refusal|reasoning_text|reasoning_summary_text)\.delta$/.test(kind)) {
-      // A text delta extends a part that an earlier event opened. A pinned SDK
-      // rejects the whole stream otherwise, including its tool calls.
-      if (!openParts.has(partKey(e, kind))) stop('STREAM_ORDER')
+    } else if (/^response\.(content_part|reasoning_summary_part)\.(added|done)$/.test(kind) ||
+               /^response\.(output_text|refusal|reasoning_text|reasoning_summary_text)\.delta$/.test(kind)) {
+      const parent = items.get(index(e.output_index))
+      if (!parent || parent.done || typeof e.item_id !== 'string' ||
+          !e.item_id.trim() || parent.item.id !== e.item_id) stop('STREAM_ORDER')
+      const key = partKey(e, kind)
+      if (kind.endsWith('.added')) {
+        if (textParts.has(key)) stop('STREAM_ORDER')
+        textParts.set(key, 'open')
+      } else {
+        if (textParts.get(key) !== 'open') stop('STREAM_ORDER')
+        if (kind.endsWith('.done')) textParts.set(key, 'closed')
+      }
     }
   }
   return final ?? stop('END_MISSING')

@@ -87,6 +87,7 @@ These labels name experiments. They do not establish that a specific client rele
 ### T04 clarification
 
 - In a Responses stream, a delta for output text, refusal or reasoning text needs an earlier `response.content_part.added` for the same output and content index. A reasoning summary delta needs `response.reasoning_summary_part.added` for the same summary index. Otherwise the signal is `STREAM_ORDER`, because a pinned SDK rejects the stream. See [the live run](docs/LIVE_VALIDATION.md).
+- Text parts belong to an active output item. The item ID and output index must agree. Duplicate openings, unknown parents and deltas after part or item completion produce `STREAM_ORDER`. Item completion can implicitly close a part. These are local consistency rules. Client tolerance varies.
 
 ### T08 · terminal argument evidence
 

@@ -88,3 +88,29 @@ test('a Responses text part must be opened before its first delta', () => {
     assert.equal(run(kind, 0, 1), 'STREAM_ORDER', kind)
   }
 })
+
+test('a text delta cannot reuse a closed part or completed item', () => {
+  const p = plan('codex', 'control-sse', 'x')
+  const original = example(p,'healthy')
+  const item = {id:'msg', type:'message', role:'assistant', content:[]}
+  const position = {output_index:0, item_id:item.id, content_index:0}
+  const added = {type:'response.output_item.added', output_index:0, item}
+  const part = {type:'output_text', text:'', annotations:[]}
+  const open = {type:'response.content_part.added', ...position, part}
+  const delta = {type:'response.output_text.delta', ...position, delta:'x'}
+  const close = {type:'response.content_part.done', ...position, part:{...part,text:'x'}}
+  const completed = {...item,content:[close.part]}
+  const done = {type:'response.output_item.done', output_index:0, item:completed}
+  const check = (...events: unknown[]) => {
+    const prefix = events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join('')
+    const body = prefix + original.body.replaceAll('"output_index":0','"output_index":1')
+      .replace('"output":[','"output":['+JSON.stringify(completed)+',')
+    return examine(p,{...original,body}).code
+  }
+  assert.equal(check(added,open,delta,close,done),'OK')
+  assert.equal(check(added,open,delta,close,delta,done),'STREAM_ORDER')
+  assert.equal(check(added,open,delta,done,delta),'STREAM_ORDER')
+  assert.equal(check(added,open,delta,close,open,done),'STREAM_ORDER')
+  const blank = [added,open,delta,close,done].map(e => JSON.parse(JSON.stringify(e).replaceAll('"msg"','""')))
+  assert.equal(check(...blank),'STREAM_ORDER')
+})

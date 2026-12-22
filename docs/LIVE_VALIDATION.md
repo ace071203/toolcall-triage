@@ -1,6 +1,6 @@
 # Live validation
 
-On 2026-12-22 `doctor` ran against one real local server and one small model. The run found two problems in this tool, one false `OK`, and two behaviors of the server that break or lose tool calls. Failed and uncertain results are kept here as they were.
+On 2026-12-22 `doctor` ran against one real local server and one small model. The run exposed a false `OK`, a misleading tool description and a fixed deadline that was too short for this computer. It also recorded a server stream that a pinned SDK rejects. Failed and uncertain results are kept here as they were.
 
 ## Setup
 
@@ -13,7 +13,7 @@ On 2026-12-22 `doctor` ran against one real local server and one small model. Th
 
 The model is not part of this repository. Raw responses were recorded by a small loopback relay outside the repository and are not published, because they contain model text.
 
-## Results with the final code
+## Recorded results at the end of the live experiment
 
 Five runs per profile, `--timeout 120`:
 
@@ -24,7 +24,7 @@ Five runs per profile, `--timeout 120`:
 | `llama-cpp`, parallel flag | PASS | 5/5 OK | 5/5 OK | 5/5 OK | 5/5 OK |
 | `codex`, namespace on Responses | **REPEATABLE failure** | 5/5 OK | 5/5 `STREAM_ORDER` | 5/5 `NO_CALL` | 5/5 `STREAM_ORDER` |
 
-The first three rows were measured before the last validator fix, which only affects Responses streams. The `codex` row was measured again after it.
+The first three rows were measured before the last validator fix, which only affects Responses streams. The `codex` row was measured again after it. An external review later made the text part rules stricter. All 176 complete recorded responses were replayed through that version and kept their signals; the model was not run again.
 
 Without a usable model the server was also diagnosed correctly: an unknown model (HTTP 404), a model without tool support (HTTP 400) and a closed port all gave `BLOCKED`, exit 2.
 
@@ -33,7 +33,7 @@ Without a usable model the server was also diagnosed correctly: an unknown model
 These are observations of one version. They were not reported upstream, and a later version may differ.
 
 1. **Reasoning text starts without its opening event.** Responses streams sent `response.reasoning_summary_text.delta` without `response.reasoning_summary_part.added`. The stream helper in OpenAI Node 7.80.0 rejected all 10 recorded streams we replayed, including plain function calls that were otherwise complete. Adding that one event to a recorded stream made it work. Vercel AI SDK 7.1.17 accepted all of them.
-2. **Calls to a namespaced function disappear.** The model's reasoning said it would call the function, but the response had neither a call nor text. In every stream, 24 output tokens were not visible anywhere, the same number as in the matching control, where they were the call. This suggests that the model wrote the call and the server dropped it. We did not read the server's source, so this is an inference.
+2. **No structured call was visible with a namespace.** The model's reasoning said it would call the function, but the response had neither a call nor text. In every stream, 24 output tokens were not visible anywhere, the same number as in the matching control, where they were the call. This suggests that the model wrote the call and the server dropped it. We did not read the server's source, so this is an inference.
 
 Chat Completions had neither problem: both SDKs returned the expected calls for all 60 recorded responses.
 
@@ -59,7 +59,7 @@ Each fix has a regression test in [live.test.ts](../tests/live.test.ts) or [sdk.
 |---|---|---|
 | Timeouts | Slow CPU and the fixed deadline | The same requests finished with a longer deadline. The slowest took 15.7 s, while loading. |
 | One missing call in `chat` | Model, prompted by our wording | The model explained its refusal. It did not recur in 20 later requests, which is too few to prove the cause. |
-| No call with a namespace | Server, probably | See the hidden tokens above |
+| No call with a namespace | Unresolved | Token counts alone cannot establish what the model emitted |
 | Rejected Responses streams | Server | One missing event explains it |
 | `OK` for those streams | This tool | Fixed |
 
