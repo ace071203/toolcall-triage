@@ -111,6 +111,6 @@
 
 ## T13 · Community
 
-- [x] Contribution, security, support and conduct guides, issue and pull request templates, first tasks. No private contact exists and none is claimed.
+- [x] Contribution, security, support and conduct guides, issue and pull request templates, first tasks. GitHub private vulnerability reporting is the only private channel.
 
 The [developer handoff](HANDOFF.md) explains how to continue.

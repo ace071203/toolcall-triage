@@ -1,6 +1,6 @@
 # Release checklist
 
-For the first public release, `0.1.0`. A checked box was verified on the release candidate. An open box needs the owner or can only happen at release time.
+For the first public release, `0.1.0`. A checked box was verified. An open box still needs the owner.
 
 ## Ready in the repository
 
@@ -16,30 +16,27 @@ For the first public release, `0.1.0`. A checked box was verified on the release
 
 ## Owner decisions
 
-- [ ] Approve making the repository public. Git history becomes public with it, including planning notes that were later deleted and the co-author lines.
+- [x] Make the repository public. Approved and done on 2026-12-22, with the full Git history.
 - [ ] Confirm the name. The npm registry returned no package called `toolcall-triage` on 2026-12-22. That is not a reservation, and trademarks were not checked.
 - [ ] Decide whether and when to publish to npm, and who holds the package.
 
-## Right after the repository becomes public
+## Repository settings
 
-Do steps 1 to 3 before you share the link.
+Set on 2026-12-22, when the repository became public.
 
-1. [ ] **Private vulnerability reporting.** Enable it in the security section of the repository settings. Open the Security tab while signed out of the owner account, or ask someone else to, and confirm that **Report a vulnerability** is shown.
-2. [ ] **SECURITY.md.** Only after step 1 works, replace the first section with: "Open the **Security** tab and choose **Report a vulnerability**. Do not post details in a public issue. There is no guaranteed response time. Only the latest release receives fixes."
-3. [ ] **Secret scanning and push protection.** Confirm that both are on.
-4. [ ] **Branch rule for `main`.** Block force pushes and deletion.
-5. [ ] **Actions.** Keep the default token read-only and require approval for workflows from outside contributors. The only workflow starts by hand.
-6. [ ] **Labels.** Create `compatibility`. Check that `bug`, `enhancement` and `good first issue` exist. The issue forms use the first three.
-7. [ ] **Profile.** Set the description and topics below. Turn off the wiki and projects if you do not use them.
-8. [ ] **Rendering.** Check the README banner, the Korean guide and all three issue forms while signed out.
-9. [ ] **Dependabot alerts.** Turn them on for the development dependencies.
+- [x] Private vulnerability reporting is on, and the Security page shows **Report a vulnerability** to signed-out visitors.
+- [x] Secret scanning and push protection are on.
+- [x] The `Protect main` ruleset blocks force pushes and deletion, with no bypass.
+- [x] Actions use a read-only token, and workflows from all external contributors need approval. The only workflow starts by hand.
+- [x] Dependabot alerts are on. Automatic update pull requests are off.
+- [x] The labels used by the issue forms, the description and the topics below exist.
 
 ## Release
 
-1. [ ] Run the manual workflow once and read the result. It covers Linux without the Python clients.
-2. [ ] Run every command in [Verification](#verification) again from a fresh clone.
-3. [ ] Set the date of 0.1.0 in the changelog.
-4. [ ] Tag `v0.1.0`, then create the GitHub release from the [release notes](RELEASE_NOTES_0.1.0.md). Their links work only once the tag exists.
+- [x] The date of 0.1.0 is set in the changelog.
+- [ ] Run the manual workflow and read the result. It covers Linux without the Python clients. It has not run on GitHub yet and needs the owner's approval.
+
+For each version, run every command in [Verification](#verification) from a fresh clone. Tag that commit, then create the GitHub release from the [release notes](RELEASE_NOTES_0.1.0.md). Links in the notes point to the tag.
 
 If you also publish to npm:
 

@@ -1,6 +1,6 @@
 # Tool Call Triage · behavior contract
 
-**Version 0.1.0** · Release candidate, not published · Public evidence formats `tct/1` and `tct/series-1`
+**Version 0.1.0** · Public evidence formats `tct/1` and `tct/series-1`
 
 A developer can answer one question in each run. Does an endpoint that handles a simple function also handle one more demanding request shape? The result is a comparison with a suggested place to look. Assigning blame to a library requires separate evidence.
 

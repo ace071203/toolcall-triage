@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.1.0 (release candidate, not published)
+## 0.1.0 (2026-12-22)
+
+First public release, on GitHub only. Not published to npm.
 
 ### Added
 
