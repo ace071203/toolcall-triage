@@ -10,7 +10,7 @@ Read the [developer handoff](docs/internal/HANDOFF.md) before changing code. The
 
 Tool Call Triage helps developers distinguish a malformed tool-call response from a client that consumes it differently.
 
-- **Product:** [src/](src/) implements `demo`, `doctor`, `replay`, `report` and the recorded `clients` view. It compares control and variant requests in JSON and SSE, then summarizes single or repeated runs. See [architecture](ARCHITECTURE.md) and [contracts](SPEC.md).
+- **Product:** [src/](src/) implements `demo`, `doctor`, `inspect`, `replay`, `report` and the recorded `clients` view. It compares control and variant requests in JSON and SSE, then summarizes single or repeated runs. See [architecture](ARCHITECTURE.md) and [contracts](SPEC.md).
 - **Regression inputs:** [tests/](tests/) contains core and loopback tests, including [T08 fixtures](tests/fixtures/t08/). [examples/](examples/) contains stable evidence and drafts, not raw responses.
 - **Development only:** [checks/](checks/) covers packaging, SDK decoding and the [cross-client lab](checks/clients/). Start new consumer adapters here, not in the installed CLI. [docs/](docs/) records provenance, limits and results.
 

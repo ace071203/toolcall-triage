@@ -24,8 +24,9 @@ const start = chunk({role: 'assistant', tool_calls: [first]})
 test('Chat continuations may send an empty ID or empty choices', () => {
   assert.equal(chatCode(start, args()), 'OK')
   assert.equal(chatCode(start, args({id: ''})), 'OK')
-  assert.equal(chatCode(start, args({id: null, type: null}, {name: null})), 'OK')
-  for (const bad of [args({type: ''}), args({}, {name: ''}), chunk({role: ''})]) assert.equal(chatCode(start, bad), 'FORMAT')
+  assert.equal(chatCode(start, args({id: null})), 'OK')
+  // The probe declares a strict tool. The pinned Node helper then rejects each of these.
+  for (const bad of [args({type: null}), args({}, {name: null}), args({type: ''}), args({}, {name: ''}), chunk({role: ''})]) assert.equal(chatCode(start, bad), 'FORMAT')
   assert.equal(chatCode({choices: [], prompt_filter_results: []}, start, args()), 'OK')
   // A real second identity is still a collision, and an empty one is still missing.
   assert.equal(chatCode(start, args({id: 'b'})), 'INDEX_COLLISION')

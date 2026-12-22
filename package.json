@@ -4,6 +4,7 @@
   "files": [
     "dist/cli.js",
     "dist/clients.js",
+    "dist/inspect.js",
     "dist/profiles.js",
     "dist/recorded.json",
     "dist/report.js",

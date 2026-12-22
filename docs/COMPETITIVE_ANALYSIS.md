@@ -1,6 +1,6 @@
 # Where the comparison fits
 
-Source review, 2026-12-21. Links pin the default-branch revisions returned by GitHub during review, not moving release claims. This was a reading of documentation and relevant code, not a benchmark of those projects. A feature outside these paths is **unverified**, not necessarily missing.
+Source review, 2026-12-21, extended on 2026-12-22 after an outside review found missing projects. Links pin the default-branch revisions returned by GitHub during review, not moving release claims. This was a reading of documentation and relevant code, not a benchmark of those projects. A feature outside these paths is **unverified**, not necessarily missing.
 
 | Project and revision | What the reviewed path measures | Overlap and distinction |
 |---|---|---|
@@ -10,6 +10,17 @@ Source review, 2026-12-21. Links pin the default-branch revisions returned by Gi
 | [willitcall](https://github.com/devYRPauli/willitcall/blob/c0e48415b190ec546a39b4c5d50ba7d44caaf7b6/README.md) | The [runner](https://github.com/devYRPauli/willitcall/blob/c0e48415b190ec546a39b4c5d50ba7d44caaf7b6/crates/wic-core/src/runner.rs) scores scenario responses with stack and sampling metadata. | Similar matrix and parallel-call focus. We remove generation variance by serving the same bytes to different consumers. |
 | [Cuesheet](https://github.com/gmoustakas/cuesheet/blob/f54d4225a06f4a8712bbe81a30dd0b0cb8b528b1/README.md) | Its [HTTP transport](https://github.com/gmoustakas/cuesheet/blob/f54d4225a06f4a8712bbe81a30dd0b0cb8b528b1/src/cuesheet/transport.py) records and replays SDK traffic, including streaming chunks. | Repeatable SDK inputs are not novel. T09 uses authored reductions instead of recording traffic, and compares field-level outcomes. |
 | [llm-mock](https://github.com/piyook/llm-mock/blob/6f0b8677ecf6795da03445cb9cac14ab04a79ab4/README.md) | Local simulation and replay, including [Responses streaming](https://github.com/piyook/llm-mock/blob/6f0b8677ecf6795da03445cb9cac14ab04a79ab4/src/api/responses/api.ts), delays and errors. | A local mock alone is not a differentiator. The T09 server only serves a closed set of fixtures; there is no recording or forwarding path. |
+
+## Projects the first review missed
+
+For these four, the README was read, plus the named files. The revisions are pinned in the same way.
+
+| Project and revision | What it does | Overlap and distinction |
+|---|---|---|
+| [toolcall-conformance](https://github.com/LeeGyeongPil/toolcall-conformance/blob/570fa4bef9e46bc072df3db922079ca18a787e19/README.md) | Runs 11 tool-call checks against a server, including `tool_choice`, a round trip and raw evidence. Its [SDK check](https://github.com/LeeGyeongPil/toolcall-conformance/blob/570fa4bef9e46bc072df3db922079ca18a787e19/src/toolcall_conformance/checks/sdk.py) sends the request a second time through one official client. | **The closest overlap with `doctor`, with a wider set of checks.** Our differences are Responses streams, `inspect` for a response saved elsewhere, and five client setups compared on the same bytes instead of a new generation. |
+| [openai-compatibility-tester](https://github.com/beranekio/openai-compatibility-tester/blob/ef96044bc046faf2e03346f7bd35ae38ff1a1377/README.md) | Calls an endpoint through the official Go SDK, for use in CI. | Much wider API surface. It reports whether one SDK accepts the endpoint, not what several SDKs return. |
+| [Open Responses](https://github.com/openresponses/openresponses/blob/dce9ddb91921427c2ba06901c7dfaf0cc7056799/README.md) | A specification based on the Responses API, with its own compliance tests. | A specification with tests carries more authority than our local consistency rules. Prefer it for conformance questions. |
+| [llm-interceptor](https://github.com/chouzz/llm-interceptor/blob/6d16249a7484c5e8be8b1e3d3287ad8a8f9a8335/README.md) | Captures the traffic between coding agents and their APIs through a proxy. | It shows real agent traffic, which we never record. It can be a source for a body to `inspect`. |
 
 ## A claim we can test
 

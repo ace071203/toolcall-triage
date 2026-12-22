@@ -2,7 +2,7 @@
 
 **Check a local server's tool calls and compare how SDKs handle the same test responses.**
 
-An agent stops calling tools after an upgrade. The model looks fine, the server returns 200, and the SDK hands you an empty list. Use `doctor` to probe a local server with synthetic requests. Use `clients` to browse a separate, recorded comparison of 15 fixed inputs across five SDK configurations. It does not send your live traffic to those SDKs.
+An agent stops calling tools after an upgrade. The model looks fine, the server returns 200, and the SDK hands you an empty list. Use `inspect` to find the event and field that broke in a response you saved. Use `doctor` to probe a local server with synthetic requests. Use `clients` to browse a separate, recorded comparison of 15 fixed inputs across five SDK configurations. It does not send your live traffic to those SDKs.
 
 It is for people who run OpenAI-compatible servers, maintain gateways or SDKs, or debug coding agents on local models.
 
@@ -78,6 +78,32 @@ See all 15 inputs offline with `npx toolcall-triage clients`:
 
 Kept does not mean safe to run: a client can faithfully keep a duplicate ID or cut-off arguments. Read [how it was measured](docs/CLIENT_COMPATIBILITY.md) before drawing conclusions about a client.
 
+## Find where a saved response broke
+
+`inspect` checks one Chat Completions or Responses body, as JSON or as a raw event stream, with any tools:
+
+```sh
+curl -sN http://127.0.0.1:11434/v1/responses -H "Content-Type: application/json" -d @request.json -o response.sse
+npx toolcall-triage inspect response.sse
+```
+
+This is the result for a real stream from the [live test](docs/LIVE_VALIDATION.md):
+
+```text
+FAIL  STREAM_ORDER · Responses stream · 161 events
+
+A delta is out of sequence or disagrees with the final item.
+
+Where    Event 4, line 11
+Field    summary_index
+Rule     No open part has this index. response.reasoning_summary_part.added must
+         come first.
+Next     The saved response breaks the format. Look at the server or gateway
+         before the client.
+```
+
+It opens no connection and prints positions, field names and fixed rules, never a value from your file. `REVIEW` means that the request, which the file does not contain, decides whether the response is wrong. In Windows PowerShell use `curl.exe` and keep `-o`: `>` changes the encoding.
+
 ## Check your own server
 
 Use a model that is installed locally and supports tools. A gateway may forward the request and cost money.
@@ -119,7 +145,7 @@ node src/cli.ts demo namespace-flat
 
 | Task | Node.js | `npm ci` | Python |
 |---|:-:|:-:|:-:|
-| `demo`, `doctor`, `replay`, `report`, recorded `clients` | yes | – | – |
+| `demo`, `doctor`, `inspect`, `replay`, `report`, recorded `clients` | yes | – | – |
 | Core tests | yes | – | – |
 | Run the Node SDK checks | yes | yes | – |
 | Measure the full client matrix again | yes | yes | yes |
@@ -128,11 +154,13 @@ node src/cli.ts demo namespace-flat
 
 - `doctor` connects only to the `127.0.0.1` port you name. Nothing else opens a connection.
 - It reads no credentials and never runs a returned tool.
+- `inspect` reads the file you name and saves nothing. The file itself can hold private text, so review it before you share it.
 - Bundles hold status codes and signal names. Prompts, arguments, IDs, model names, hosts and paths are left out.
 
 ## Limits
 
-- It checks a small part of Chat Completions and Responses with one harmless tool.
+- `doctor` checks a small part of Chat Completions and Responses with one harmless tool.
+- `inspect` checks the format of one response. It does not know your tool schemas or your request, and a `PASS` is not a promise that every client accepts it.
 - Two requests are two model generations. A difference shows what happened, not which component caused it.
 - The matrix was recorded on Windows with fixed versions. It says nothing about later releases.
 - Only one server version and one small model were tested live. No full agent session was run.

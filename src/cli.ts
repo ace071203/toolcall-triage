@@ -4,12 +4,13 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { agents, slots, plan, type Agent } from './profiles.ts'
 import { example, scenarios, type Scenario } from './scenarios.ts'
-import { localPort, probe } from './transport.ts'
+import { inspect } from './inspect.ts'
+import { localPort, maxBytes, probe } from './transport.ts'
 import { examine } from './wire.ts'
 import { assess, command, format, type Bundle } from './report.ts'
 import { assessSeries, formatSeries, validateEvidence } from './series.ts'
 import { formatClients, recorded } from './clients.ts'
-import { paintStdout, terminal, terminalSeries } from './terminal.ts'
+import { paintStdout, terminal, terminalInspection, terminalSeries } from './terminal.ts'
 
 // Messages are constants. Never echo an argument, path or file content.
 class Usage extends Error {}
@@ -32,6 +33,7 @@ Usage
   ${command} doctor --agent PROFILE --model MODEL
       --base-url http://127.0.0.1:PORT/v1 [--runs 1-5] [--timeout SECONDS]
       [--json] [--out NEW_DIR]
+  ${command} inspect FILE
   ${command} replay BUNDLE [--json]
   ${command} report BUNDLE
   ${command} clients [--json]
@@ -40,6 +42,8 @@ Usage
 Commands
   demo     Check a built-in synthetic response. No network, no model.
   doctor   Compare a simple and a harder request on your local server.
+  inspect  Check a response body you saved, with any tools. Names the event,
+           line and field that broke. No network.
   replay   Recompute the verdict of a saved bundle.json. No network.
   report   Print a Markdown issue draft for a saved bundle. Nothing is posted.
   clients  Show how five pinned SDK setups handled the same responses.
@@ -102,27 +106,40 @@ function emit(input: unknown, out: string | undefined, json: boolean, issue = fa
   if (issue) return 0
   return b.schema === 'tct/1' ? assess(b).exitCode : assessSeries(b).exitCode
 }
-function readEvidence(file: string): unknown {
-  let text: string
+function readBounded(file: string, max: number, wrong: string, unreadable: string): Buffer {
   try {
-    const wrong = 'Evidence must be a regular file of at most 8192 bytes. Pass the bundle.json itself.'
     if (!lstatSync(file).isFile()) refuse(wrong)
     const fd = openSync(file, 'r')
     try {
       // Bound the read itself. The file can change after a size check.
-      const buffer = Buffer.alloc(8193)
+      const buffer = Buffer.alloc(max + 1)
       let bytes = 0, count = 0
       if (!fstatSync(fd).isFile()) refuse(wrong)
       do { count = readSync(fd, buffer, bytes, buffer.length - bytes, null); bytes += count } while (count && bytes < buffer.length)
       if (bytes === buffer.length) refuse(wrong)
-      text = buffer.toString('utf8', 0, bytes)
+      return buffer.subarray(0, bytes)
     } finally { closeSync(fd) }
   } catch (error) {
     if (error instanceof Usage) throw error
-    refuse('The evidence file could not be read. Check the path to bundle.json.')
+    refuse(unreadable)
   }
+}
+function readEvidence(file: string): unknown {
+  const text = readBounded(file, 8192, 'Evidence must be a regular file of at most 8192 bytes. Pass the bundle.json itself.',
+    'The evidence file could not be read. Check the path to bundle.json.').toString('utf8')
   try { return validateEvidence(JSON.parse(text)) }
   catch { refuse('The file is not a supported tct/1 or tct/series-1 bundle. Use an unmodified bundle.json.') }
+}
+function inspectFile(file: string): number {
+  const bytes = readBounded(file, maxBytes, 'The response must be a regular file of at most 1 MiB.',
+    'The response file could not be read. Check the path.')
+  let text: string
+  try { text = new TextDecoder('utf-8', {fatal: true}).decode(bytes) }
+  catch { refuse('The file is not UTF-8. Save the response with curl -o FILE; > in Windows PowerShell changes the encoding.') }
+  const result = inspect(text)
+  if (!result) refuse('The file holds neither a Chat Completions nor a Responses body. Save the response body only, as JSON or as the raw event stream.')
+  process.stdout.write(terminalInspection(result, process.stdout.columns, process.stdout.isTTY ? paintStdout : undefined))
+  return {PASS: 0, FAIL: 1, REVIEW: 3}[result.verdict]
 }
 function parse() {
   try {
@@ -138,7 +155,7 @@ async function main(): Promise<number> {
   if (v.help || process.argv.length === 2) { console.log(help()); return 0 }
   if (v.version) { console.log(version()); return 0 }
   const [cmd, arg] = args
-  if (!['demo', 'doctor', 'replay', 'report', 'clients'].includes(cmd)) refuse('The command must be demo, doctor, replay, report or clients.')
+  if (!['demo', 'doctor', 'inspect', 'replay', 'report', 'clients'].includes(cmd)) refuse('The command must be demo, doctor, inspect, replay, report or clients.')
   if (v.runs && (cmd !== 'doctor' || v.runs.length !== 1 || !/^[1-5]$/.test(v.runs[0])))
     refuse('--runs works with doctor only and takes one whole number from 1 to 5.')
   if (v.timeout && (cmd !== 'doctor' || v.timeout.length !== 1 || !/^[1-9][0-9]{0,2}$/.test(v.timeout[0]) || +v.timeout[0] > 600))
@@ -171,7 +188,11 @@ async function main(): Promise<number> {
     process.stdout.write(json ? JSON.stringify(recorded, null, 2) + '\n' : formatClients(process.stdout.isTTY))
     return 0
   }
-  if (args.length !== 2) refuse(cmd === 'demo' ? 'demo needs exactly one case name.' : cmd + ' needs exactly one bundle.json path.')
+  if (args.length !== 2) refuse(cmd === 'demo' ? 'demo needs exactly one case name.' : cmd === 'inspect' ? 'inspect needs exactly one response file.' : cmd + ' needs exactly one bundle.json path.')
+  if (cmd === 'inspect') {
+    if (json) refuse('inspect prints text only. Use the exit code in scripts.')
+    return inspectFile(arg)
+  }
   if (cmd === 'demo') {
     if (!Object.hasOwn(scenarios, arg)) refuse('That demo case does not exist. Case names are listed in the help.')
     const scenario = arg as Scenario, agent = scenarios[scenario]

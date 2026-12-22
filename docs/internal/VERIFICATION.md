@@ -132,6 +132,15 @@ The validator change, the probe text, `--timeout` and their tests were made by C
 
 An external review patch then tightened the text part lifecycle. Claude reviewed it before applying: the new tests fail on the previous validator, and 176 recorded live responses kept their signals. In a comparison with the Node and Vercel SDKs, both accepted a delta after completion that this validator rejects, so those rules are stricter than the tested clients. Local checks after the patch: 122 core tests on Windows with one Linux-only skip, 123 on Ubuntu; the other counts are unchanged.
 
+## Inspect and null fields · 2026-12-22
+
+Written by Claude after an outside review of 0.1.0. Not reviewed by Codex. The new tests failed before the change.
+
+- **Validator unchanged except for the fix.** The previous and the new validator ran on 450,000 mutated bodies built from the demo scenarios and the T08 fixtures. They differed in 233 cases. In each one the new signal was `FORMAT` and the body contained a `null` type or name.
+- **Real responses.** All 176 recorded Ollama responses were passed to `inspect`. The 30 Responses streams that OpenAI Node rejects gave `STREAM_ORDER` at `summary_index`, the field that the earlier manual analysis had found. Complete calls gave PASS and answers without a call gave REVIEW.
+- **Null fields.** OpenAI Node 7.80.0 rejected a `null` type or name in a later delta for a strict tool and accepted both without one. Vercel AI SDK 7.1.17 accepted both.
+- **Not verified:** saved responses from servers other than Ollama, and macOS.
+
 ## Original baseline boundaries
 
 No live model, actual agent session, authenticated request or vendor SDK was used. Only the minimal application-specific contract was exercised. The Node runtime did not run a TypeScript type checker. GitHub-hosted workflows and registry availability were not tested. No artifact has been submitted to an upstream project.

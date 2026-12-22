@@ -24,8 +24,18 @@ export const signals = {
 export type Code = keyof typeof signals
 export type Observation = { http: number, code: Code }
 export function observe(http: number, code: Code): Observation { return { http, code } }
+// field and rule are fixed wording plus list positions, never a received value.
 export class Signal extends Error {
   code: Code
-  constructor(code: Code) { super(code); this.code = code }
+  field?: string
+  rule?: string
+  // The request, which a saved response does not contain, decides whether this is wrong.
+  unsure: boolean
+  constructor(code: Code, field?: string, rule?: string, unsure = false) {
+    super(code)
+    this.code = code; this.field = field; this.rule = rule; this.unsure = unsure
+  }
 }
-export function stop(code: Code): never { throw new Signal(code) }
+export function stop(code: Code, field?: string, rule?: string, unsure?: boolean): never {
+  throw new Signal(code, field, rule, unsure)
+}

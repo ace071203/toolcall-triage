@@ -3,129 +3,172 @@ import { Signal, stop, observe, type Code, type Observation } from './signals.ts
 
 export type Packet = { status: number, mime: string, body: string }
 type Obj = Record<string, unknown>
-type Turn = { calls: Obj[], marker: boolean, finish?: unknown, doneOnly?: boolean, untyped?: boolean }
+type Frame = { data: string, line: number }
+// events: for Chat streams, the frame that opened each call.
+type Turn = { calls: Obj[], marker: boolean, finish?: unknown, doneOnly?: boolean, untyped?: boolean, events?: number[] }
+export type Finding = { code: Code, field?: string, rule?: string, unsure?: boolean,
+  event?: number, line?: number, events?: number, calls?: number }
+// Where the check is now. Without a probe any tool is accepted, and the first
+// doubt is kept while the check continues, so it cannot hide a later failure.
+type At = { probe?: Plan, frames: Frame[], frame?: number, doubt?: Finding }
 
-function object(x: unknown): Obj {
-  if (x === null || typeof x !== 'object' || Array.isArray(x)) stop('FORMAT')
+function where(at: At): Finding {
+  const frame = at.frame === undefined ? undefined : at.frames[at.frame]
+  return { code: 'OK', event: frame && at.frame! + 1, line: frame?.line, events: at.frames.length || undefined }
+}
+function doubt(at: At, code: Code, field: string, rule: string) {
+  if (at.probe) stop(code, field, rule)
+  at.doubt ??= { ...where(at), code, field, rule, unsure: true }
+}
+
+function object(x: unknown, field?: string): Obj {
+  if (x === null || typeof x !== 'object' || Array.isArray(x)) stop('FORMAT', field, 'Expected a JSON object.')
   return x as Obj
 }
-function list(x: unknown): unknown[] {
-  if (!Array.isArray(x)) stop('FORMAT')
+function list(x: unknown, field: string): unknown[] {
+  if (!Array.isArray(x)) stop('FORMAT', field, 'Expected a list.')
   return x
 }
-function index(x: unknown): number {
-  if (typeof x !== 'number' || !Number.isSafeInteger(x) || x < 0) stop('FORMAT')
+function index(x: unknown, field: string): number {
+  if (typeof x !== 'number' || !Number.isSafeInteger(x) || x < 0) stop('FORMAT', field, 'Expected a whole number, 0 or higher.')
   return x
 }
 function parse(text: string): Obj {
-  try { return object(JSON.parse(text)) } catch { return stop('FORMAT') }
+  try { return object(JSON.parse(text)) } catch { return stop('FORMAT', undefined, 'Expected one complete JSON object.') }
 }
-function text(x: unknown): string {
-  if (typeof x !== 'string') stop('FORMAT')
+function text(x: unknown, field: string): string {
+  if (typeof x !== 'string') stop('FORMAT', field, 'Expected a string.')
   return x
 }
-function checkRole(x: unknown) { if (x != null && x !== 'assistant') stop('FORMAT') }
+function checkRole(x: unknown, field: string) {
+  if (x != null && x !== 'assistant') stop('FORMAT', field, 'The role must be assistant.')
+}
 function marker(x: unknown): boolean {
   return typeof x === 'string' && /<(?:tool_call>|function=)/i.test(x)
 }
-function chatCall(x: Obj): Obj {
-  if (x.type !== 'function') stop('FORMAT')
-  const fn = object(x.function)
+function checkType(x: unknown, field: string) {
+  if (x === 'function') return
+  // A named type such as custom is valid in the API but outside this check.
+  if (typeof x === 'string' && x) stop('FORMAT', field, 'Only calls of type function are checked.', true)
+  stop('FORMAT', field, 'Every call needs the type function.')
+}
+function chatCall(x: Obj, field: string): Obj {
+  checkType(x.type, field + '.type')
+  const fn = object(x.function, field + '.function')
   return { call_id: x.id, name: fn.name, arguments: fn.arguments }
+}
+function onlyChoice(choices: unknown[]): Obj {
+  if (choices.length > 1) stop('FORMAT', 'choices', 'Only responses with one choice are checked.', true)
+  const choice = object(choices[0], 'choices[0]')
+  if (choice.index !== 0) stop('FORMAT', 'choices[0].index', 'The only choice must have index 0.')
+  return choice
 }
 
 // A completed response can still contain an explicitly unfinished call.
-function checkFinalCall(call: Obj) {
-  if (call.status === 'incomplete' || call.status === 'in_progress') stop('INCOMPLETE')
-  if (call.status !== undefined && call.status !== 'completed') stop('FORMAT')
+function checkFinalCall(call: Obj, field: string) {
+  if (call.status === 'incomplete' || call.status === 'in_progress') stop('INCOMPLETE', field + '.status', 'The finished call still says it is unfinished.')
+  if (call.status !== undefined && call.status !== 'completed') stop('FORMAT', field + '.status', 'The status of a finished call must be completed.')
 }
 
-function jsonTurn(p: Plan, data: Obj): Turn {
-  if (data.error || data.status === 'failed') stop('API_ERROR')
-  if (p.agent === 'codex') {
-    if (data.status === 'incomplete') stop('INCOMPLETE')
-    if (data.status !== 'completed') stop('FORMAT')
-    const output = list(data.output).map(object)
-    const hasText = output.some(o => o.type === 'message' &&
-      list(o.content).some(part => marker(object(part).text)))
-    const calls = output.filter(o => o.type === 'function_call')
-    calls.forEach(checkFinalCall)
-    return { calls, marker: hasText }
+function jsonTurn(responses: boolean, data: Obj): Turn {
+  if (data.error || data.status === 'failed') stop('API_ERROR', data.error ? 'error' : 'status', 'The server reported an error instead of a result.')
+  if (responses) {
+    if (data.status === 'incomplete') stop('INCOMPLETE', 'status', 'The response says it is incomplete.')
+    if (data.status !== 'completed') stop('FORMAT', 'status', 'The status of a finished response must be completed.')
+    const output = list(data.output, 'output').map((o, i) => object(o, 'output[' + i + ']'))
+    const hasText = output.some((o, i) => o.type === 'message' &&
+      list(o.content, 'output[' + i + '].content').some(part => marker(object(part, 'output[' + i + '].content').text)))
+    output.forEach((o, i) => { if (o.type === 'function_call') checkFinalCall(o, 'output[' + i + ']') })
+    return { calls: output.filter(o => o.type === 'function_call'), marker: hasText }
   }
-  const choices = list(data.choices).map(object)
-  if (choices.length !== 1 || choices[0].index !== 0) stop('FORMAT')
-  const msg = object(choices[0].message)
-  checkRole(msg.role)
-  return { calls: list(msg.tool_calls ?? []).map(x => chatCall(object(x))),
-    marker: marker(msg.content), finish: choices[0].finish_reason }
+  const choices = list(data.choices, 'choices')
+  if (!choices.length) stop('FORMAT', 'choices', 'Expected one choice.')
+  const choice = onlyChoice(choices), at = 'choices[0].message'
+  const msg = object(choice.message, at)
+  checkRole(msg.role, at + '.role')
+  return { calls: list(msg.tool_calls ?? [], at + '.tool_calls').map((x, i) => {
+    const field = at + '.tool_calls[' + i + ']'
+    return chatCall(object(x, field), field)
+  }), marker: marker(msg.content), finish: choice.finish_reason }
 }
 
 // A bounded response has already been decoded as UTF-8. Keep only dispatched
 // frames. Incomplete data at EOF must never become a successful event.
-function dataFrames(body: string): string[] {
-  const frames: string[] = []
-  let lines: string[] = []
+function dataFrames(body: string, at: At) {
+  let lines: string[] = [], line = 0
   const rows = body.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n')
-  for (const row of rows.slice(0, -1)) {
+  for (const [i, row] of rows.slice(0, -1).entries()) {
     if (row === '') {
-      if (lines.length) frames.push(lines.join('\n'))
+      if (lines.length) at.frames.push({ data: lines.join('\n'), line })
       lines = []
     } else if (row === 'data' || row.startsWith('data:')) {
+      if (!lines.length) line = i + 1
       lines.push(row === 'data' ? '' : row.slice(5).replace(/^ /, ''))
     }
   }
   const tail = rows.at(-1) ?? ''
-  if (lines.length || (tail && !tail.startsWith(':'))) stop('END_MISSING')
-  if (!frames.length) stop('END_MISSING')
-  return frames
+  if (lines.length || (tail && !tail.startsWith(':'))) {
+    at.frames.push({ data: '', line: lines.length ? line : rows.length })
+    at.frame = at.frames.length - 1
+    stop('END_MISSING', undefined, 'The body ends inside an event. A blank line must follow the last data line.')
+  }
+  if (!at.frames.length) stop('END_MISSING', undefined, 'The body contains no event.')
 }
 
-function chatStream(frames: string[]): Turn {
-  const terminated = frames.at(-1) === '[DONE]'
-  const parts = new Map<number, Obj>()
+function chatStream(at: At): Turn {
+  const { frames } = at
+  const terminated = frames.at(-1)?.data === '[DONE]'
+  const parts = new Map<number, Obj>(), events: number[] = []
   let content = '', finish: unknown
-  for (const raw of terminated ? frames.slice(0, -1) : frames) {
+  for (const [position, { data: raw }] of (terminated ? frames.slice(0, -1) : frames).entries()) {
+    at.frame = position
     const data = parse(raw)
-    if (data.error) stop('API_ERROR')
-    const choices = list(data.choices)
+    if (data.error) stop('API_ERROR', 'error', 'The server reported an error inside the stream.')
+    const choices = list(data.choices, 'choices')
     if (!choices.length) continue
-    if (choices.length !== 1) stop('FORMAT')
-    const choice = object(choices[0])
-    if (choice.index !== 0) stop('FORMAT')
-    if (finish != null) stop('STREAM_ORDER')
-    const d = object(choice.delta)
-    checkRole(d.role)
-    if (d.content != null) content += text(d.content)
-    for (const item of list(d.tool_calls ?? [])) {
-      const t = object(item), key = index(t.index)
+    const choice = onlyChoice(choices)
+    if (finish != null) stop('STREAM_ORDER', 'choices[0]', 'Nothing may follow the event that carried finish_reason.')
+    const d = object(choice.delta, 'choices[0].delta')
+    checkRole(d.role, 'choices[0].delta.role')
+    if (d.content != null) content += text(d.content, 'choices[0].delta.content')
+    for (const [i, item] of list(d.tool_calls ?? [], 'choices[0].delta.tool_calls').entries()) {
+      const field = 'choices[0].delta.tool_calls[' + i + ']'
+      const t = object(item, field), key = index(t.index, field + '.index')
+      if (!parts.has(key)) events.push(position)
       const part: Obj = parts.get(key) ?? { arguments: '' }
-      if (t.type != null) {
-        if (t.type !== 'function') stop('FORMAT')
+      // Clients skip a null or empty ID in a later delta. An empty type or name is
+      // rejected, and null too when the request declares a strict tool.
+      const strict = 'Leave this out of later events. OpenAI Node rejects null here for a strict tool.'
+      if (t.type === null) doubt(at, 'FORMAT', field + '.type', strict)
+      else if (t.type !== undefined) {
+        checkType(t.type, field + '.type')
         part.type = t.type
       }
-      // Clients skip an empty ID in a later delta, but not an empty type or name.
       if (t.id != null && t.id !== '') {
-        if (part.call_id !== undefined && part.call_id !== t.id) stop('INDEX_COLLISION')
+        if (part.call_id !== undefined && part.call_id !== t.id) stop('INDEX_COLLISION', field + '.id', 'This index already belongs to a call with another ID.')
         part.call_id = t.id
       }
-      const f = object(t.function ?? {})
-      if (f.name === '') stop('FORMAT')
-      if (f.name != null) {
-        if (part.name !== undefined && part.name !== f.name) stop('INDEX_COLLISION')
+      const f = object(t.function ?? {}, field + '.function'), name = field + '.function.name'
+      if (f.name === '') stop('FORMAT', name, 'The name must not be empty. Leave it out of later events.')
+      if (f.name === null) doubt(at, 'FORMAT', name, strict)
+      else if (f.name !== undefined) {
+        if (part.name !== undefined && part.name !== f.name) stop('INDEX_COLLISION', name, 'This index already belongs to a call with another name.')
         part.name = f.name
       }
       if (f.arguments !== undefined) {
-        if (typeof f.arguments !== 'string') stop('ARG_TYPE')
-        part.arguments = text(part.arguments) + f.arguments
+        if (typeof f.arguments !== 'string') stop('ARG_TYPE', field + '.function.arguments', 'Arguments must be a string that contains JSON.')
+        part.arguments = String(part.arguments) + f.arguments
       }
       parts.set(key, part)
     }
     finish = choice.finish_reason
   }
-  if (!terminated || finish == null) stop('END_MISSING')
-  for (let i = 0; i < parts.size; i++) if (!parts.has(i)) stop('STREAM_ORDER')
+  if (!terminated) stop('END_MISSING', undefined, 'The stream must end with data: [DONE].')
+  if (finish == null) stop('END_MISSING', 'choices[0].finish_reason', 'No event carried a finish_reason.')
+  at.frame = undefined
+  for (let i = 0; i < parts.size; i++) if (!parts.has(i)) stop('STREAM_ORDER', 'tool_calls index', 'Call indexes must start at 0 and have no gaps.')
   const calls = [...parts.values()]
-  return { calls, marker: marker(content), finish, untyped: calls.some(c => !c.type) }
+  return { calls, marker: marker(content), finish, untyped: calls.some(c => !c.type), events }
 }
 
 function sameItem(x: Obj, y: Obj, expectedArgs = x.arguments): boolean {
@@ -133,11 +176,12 @@ function sameItem(x: Obj, y: Obj, expectedArgs = x.arguments): boolean {
   return x.type !== 'function_call' ||
     (expectedArgs === y.arguments && ['call_id', 'name', 'namespace'].every(k => x[k] === y[k]))
 }
-function partKey(e: Obj, kind: string): string {
-  const summary = kind.startsWith('response.reasoning_summary_')
-  return [index(e.output_index), summary ? 'summary' : 'content', index(summary ? e.summary_index : e.content_index)].join()
+function partIndex(kind: string): 'summary_index' | 'content_index' {
+  return kind.startsWith('response.reasoning_summary_') ? 'summary_index' : 'content_index'
 }
-function responseStream(p: Plan, frames: string[]): Turn {
+function responseStream(at: At): Turn {
+  const { frames } = at
+  const order = (field: string, rule: string) => stop('STREAM_ORDER', field, rule)
   // All output types share one index space and one added -> done lifecycle.
   const items = new Map<number, {item: Obj, finalArgs?: string, done: boolean}>()
   const itemIds = new Set<string>()
@@ -145,132 +189,163 @@ function responseStream(p: Plan, frames: string[]): Turn {
   const textParts = new Map<string, 'open' | 'closed'>()
   let callCount = 0, doneOnly = 0, responseId: unknown
   let final: Turn | undefined
-  for (const [position, raw] of frames.entries()) {
+  for (const [position, { data: raw }] of frames.entries()) {
+    at.frame = position
     if (raw === '[DONE]' && final && position === frames.length - 1) continue
-    if (final) stop('STREAM_ORDER')
+    if (final) order('type', 'Nothing may follow response.completed.')
     const e = parse(raw)
-    const kind = text(e.type)
-    if (kind === 'error' || kind === 'response.failed') stop('API_ERROR')
-    if (kind === 'response.incomplete') stop('INCOMPLETE')
+    const kind = text(e.type, 'type')
+    if (kind === 'error' || kind === 'response.failed') stop('API_ERROR', 'type', 'The server reported an error inside the stream.')
+    if (kind === 'response.incomplete') stop('INCOMPLETE', 'type', 'The response says it is incomplete.')
     if (e.response !== undefined) {
-      const {id} = object(e.response)
+      const {id} = object(e.response, 'response')
       if (id !== undefined) {
-        if (typeof id !== 'string' || !id) stop('FORMAT')
-        if (responseId !== undefined && responseId !== id) stop('STREAM_ORDER')
+        if (typeof id !== 'string' || !id) stop('FORMAT', 'response.id', 'The response ID must be a string that is not empty.')
+        if (responseId !== undefined && responseId !== id) order('response.id', 'The response ID changed within one stream.')
         responseId = id
       }
     }
     if (kind === 'response.completed') {
-      const summary = object(e.response)
-      final = jsonTurn(p, summary)
-      const output = list(summary.output)
+      const summary = object(e.response, 'response')
+      final = jsonTurn(true, summary)
+      const output = list(summary.output, 'response.output')
       // Some backends send complete item snapshots but an empty output list.
       // Inspect those observed items only for diagnostics, never as a pass.
       if (!output.length && doneOnly > 0 && doneOnly === items.size) {
         for (let i = 0; i < items.size; i++) {
           const part = items.get(i)
-          if (!part?.done) stop('STREAM_ORDER')
-          final.calls.push(part.item)
+          if (!part?.done) order('response.output', 'An item was opened but never finished.')
+          else final.calls.push(part.item)
         }
       } else {
-        if (final.calls.length !== callCount || (items.size && output.length !== items.size)) stop('STREAM_ORDER')
+        if (final.calls.length !== callCount || (items.size && output.length !== items.size))
+          order('response.output', 'The final list and the streamed items differ in number.')
         for (const [i, part] of items) {
-          if (!part.done || i >= output.length || !sameItem(part.item, object(output[i]))) stop('STREAM_ORDER')
+          if (!part.done) order('response.output[' + i + ']', 'This item was opened but never finished.')
+          if (i >= output.length || !sameItem(part.item, object(output[i], 'response.output[' + i + ']')))
+            order('response.output[' + i + ']', 'The final item differs from the one that was streamed.')
         }
       }
       final.doneOnly = doneOnly > 0
     } else if (kind === 'response.output_item.added' || kind === 'response.output_item.done') {
-      const item = object(e.item)
-      const i = index(e.output_index)
+      const item = object(e.item, 'item')
+      const i = index(e.output_index, 'output_index')
       const adding = kind.endsWith('.added')
-      const type = text(item.type)
+      const type = text(item.type, 'item.type')
       if (adding) {
-        if (items.has(i)) stop('INDEX_COLLISION')
+        if (items.has(i)) stop('INDEX_COLLISION', 'output_index', 'Another item already uses this index.')
         if (item.id != null) {
-          const id = text(item.id)
-          if (itemIds.has(id)) stop('INDEX_COLLISION')
+          const id = text(item.id, 'item.id')
+          if (itemIds.has(id)) stop('INDEX_COLLISION', 'item.id', 'Another item already uses this ID.')
           itemIds.add(id)
         }
         if (type === 'function_call') {
-          if (typeof item.id !== 'string' || !item.id.trim()) stop('MISSING_ID')
-          if (typeof item.arguments !== 'string') stop('ARG_TYPE')
+          if (typeof item.id !== 'string' || !item.id.trim()) stop('MISSING_ID', 'item.id', 'A streamed call needs an item ID.')
+          if (typeof item.arguments !== 'string') stop('ARG_TYPE', 'item.arguments', 'Arguments must be a string that contains JSON.')
           callCount++
         }
         items.set(i, {item, done: false})
       } else {
         const part = items.get(i)
-        if (!part || part.done) stop('STREAM_ORDER')
+        if (!part || part.done) return order('output_index', 'No open item has this index.')
         let expectedArgs = part.finalArgs ?? part.item.arguments
         if (type === 'function_call') {
-          checkFinalCall(item)
-          if (typeof item.arguments !== 'string') stop('ARG_TYPE')
+          checkFinalCall(item, 'item')
+          if (typeof item.arguments !== 'string') stop('ARG_TYPE', 'item.arguments', 'Arguments must be a string that contains JSON.')
           if (part.item.arguments === '' && item.arguments !== '') {
             // A snapshot is not a delta. Never append it to a nonempty prefix.
             expectedArgs = part.finalArgs ?? item.arguments
             doneOnly++
-          } else if (part.finalArgs === undefined) stop('STREAM_ORDER')
+          } else if (part.finalArgs === undefined) order('item', 'response.function_call_arguments.done is missing for this call.')
         }
-        if (!sameItem(part.item, item, expectedArgs)) stop('STREAM_ORDER')
+        if (!sameItem(part.item, item, expectedArgs)) order('item', 'The finished item differs from the one that was streamed.')
         part.item = item
         part.done = true
       }
     } else if (kind === 'response.function_call_arguments.delta' ||
                kind === 'response.function_call_arguments.done') {
-      const part = items.get(index(e.output_index))
-      if (!part || part.item.type !== 'function_call' || part.done ||
-          part.finalArgs !== undefined || e.item_id !== part.item.id) stop('STREAM_ORDER')
+      const part = items.get(index(e.output_index, 'output_index'))
+      if (!part || part.item.type !== 'function_call' || part.done) return order('output_index', 'No open call has this index.')
+      if (part.finalArgs !== undefined) order('type', 'The arguments of this call were already finished.')
+      if (e.item_id !== part.item.id) order('item_id', 'The item ID does not match the call at this index.')
       if (kind.endsWith('.delta')) {
-        part.item.arguments = text(part.item.arguments) + text(e.delta)
+        part.item.arguments = String(part.item.arguments) + text(e.delta, 'delta')
       } else {
-        if (typeof e.arguments !== 'string') stop('ARG_TYPE')
-        if (part.item.arguments !== '' && e.arguments !== part.item.arguments) stop('STREAM_ORDER')
+        if (typeof e.arguments !== 'string') stop('ARG_TYPE', 'arguments', 'Arguments must be a string that contains JSON.')
+        if (part.item.arguments !== '' && e.arguments !== part.item.arguments) order('arguments', 'The final arguments differ from the pieces that were streamed.')
         part.finalArgs = e.arguments
       }
     } else if (/^response\.(content_part|reasoning_summary_part)\.(added|done)$/.test(kind) ||
                /^response\.(output_text|refusal|reasoning_text|reasoning_summary_text)\.delta$/.test(kind)) {
-      const parent = items.get(index(e.output_index))
-      if (!parent || parent.done || typeof e.item_id !== 'string' ||
-          !e.item_id.trim() || parent.item.id !== e.item_id) stop('STREAM_ORDER')
-      const key = partKey(e, kind)
+      const slot = index(e.output_index, 'output_index'), parent = items.get(slot)
+      if (!parent || parent.done) return order('output_index', 'No open item has this index.')
+      if (typeof e.item_id !== 'string' || !e.item_id.trim() || parent.item.id !== e.item_id)
+        order('item_id', 'The item ID does not match the item at this index.')
+      const field = partIndex(kind), key = [slot, field, index(e[field], field)].join()
       if (kind.endsWith('.added')) {
-        if (textParts.has(key)) stop('STREAM_ORDER')
+        if (textParts.has(key)) order(field, 'This part was already opened.')
         textParts.set(key, 'open')
       } else {
-        if (textParts.get(key) !== 'open') stop('STREAM_ORDER')
+        if (textParts.get(key) !== 'open') order(field, 'No open part has this index. ' +
+          (field === 'summary_index' ? 'response.reasoning_summary_part.added' : 'response.content_part.added') + ' must come first.')
         if (kind.endsWith('.done')) textParts.set(key, 'closed')
       }
     }
   }
-  return final ?? stop('END_MISSING')
+  return final ?? stop('END_MISSING', undefined, 'response.completed never arrived.')
 }
 
-function judge(p: Plan, t: Turn): Code {
-  if (t.finish === 'length' || t.finish === 'content_filter') return 'INCOMPLETE'
-  if (!t.calls.length && t.finish === 'tool_calls') return 'FINISH'
-  if (!t.calls.length) return t.marker ? 'MARKUP_ONLY' : 'NO_CALL'
+function judge(at: At, responses: boolean, t: Turn) {
+  const p = at.probe
+  at.frame = undefined
+  if (t.finish === 'length' || t.finish === 'content_filter') stop('INCOMPLETE', 'finish_reason', 'The server says the answer was cut short.')
+  if (!t.calls.length && t.finish === 'tool_calls') stop('FINISH', 'finish_reason', 'It says tool_calls, but there is no call.')
+  if (!t.calls.length) stop(t.marker ? 'MARKUP_ONLY' : 'NO_CALL')
   const ids = new Set<string>(), colors: string[] = []
-  const namespace = p.agent === 'codex' && p.variant
-  for (const call of t.calls) {
-    const id = call.call_id
-    if (typeof id !== 'string' || !id.trim()) return 'MISSING_ID'
-    if (ids.has(id)) return 'DUPLICATE_ID'
+  const namespace = responses && p?.variant
+  for (const [i, call] of t.calls.entries()) {
+    const id = call.call_id, at1 = 'call ' + (i + 1) + ', ', idField = at1 + (responses ? 'call_id' : 'id')
+    at.frame = t.events?.[i]
+    if (typeof id !== 'string' || !id.trim()) stop('MISSING_ID', idField, 'Every call needs an ID that is not empty.')
+    if (ids.has(id)) stop('DUPLICATE_ID', idField, 'An earlier call already uses this ID.')
     ids.add(id)
-    if (typeof call.arguments !== 'string') return 'ARG_TYPE'
+    if (typeof call.arguments !== 'string') stop('ARG_TYPE', at1 + 'arguments', 'Arguments must be a string that contains JSON.')
     let args: Obj
-    try { args = object(JSON.parse(call.arguments)) } catch { return 'ARG_JSON' }
+    try { args = object(JSON.parse(call.arguments)) }
+    catch { return stop('ARG_JSON', at1 + 'arguments', 'The complete arguments do not form a JSON object.') }
+    if (!p) {
+      if (typeof call.name !== 'string' || !call.name.trim()) stop('FORMAT', at1 + 'name', 'Every call needs a function name.')
+      continue
+    }
     // This synthetic tool allows one string-valued key only. A second member,
     // even a repeated 'color', is a mismatch. The JSON parser keeps the last.
-    if (!/^\s*\{\s*"(?:[^"\\]|\\.)*"\s*:\s*"(?:[^"\\]|\\.)*"\s*\}\s*$/.test(call.arguments)) return 'UNEXPECTED'
-    if (namespace && !call.namespace && call.name === 'lab.echo_color') return 'FLAT_NAME'
-    if (call.name !== 'echo_color' || (call.namespace ?? '') !== (namespace ? 'lab' : '')) return 'UNEXPECTED'
-    if (Object.keys(args).length !== 1 || typeof args.color !== 'string') return 'UNEXPECTED'
-    colors.push(args.color)
+    if (!/^\s*\{\s*"(?:[^"\\]|\\.)*"\s*:\s*"(?:[^"\\]|\\.)*"\s*\}\s*$/.test(call.arguments)) stop('UNEXPECTED')
+    if (namespace && !call.namespace && call.name === 'lab.echo_color') stop('FLAT_NAME')
+    if (call.name !== 'echo_color' || (call.namespace ?? '') !== (namespace ? 'lab' : '')) stop('UNEXPECTED')
+    if (Object.keys(args).length !== 1 || typeof args.color !== 'string') stop('UNEXPECTED')
+    else colors.push(args.color)
   }
-  if (p.agent !== 'codex' && t.finish !== 'tool_calls') return 'FINISH'
-  if (t.untyped) return 'FORMAT'
-  if (t.doneOnly) return 'DONE_ONLY'
-  const expected = expectsPair(p) ? ['blue', 'green'] : ['blue']
-  return JSON.stringify(colors.sort()) === JSON.stringify(expected) ? 'OK' : 'UNEXPECTED'
+  at.frame = undefined
+  if (!responses && t.finish !== 'tool_calls') doubt(at, 'FINISH', 'finish_reason',
+    'A turn with calls normally ends with tool_calls. Some servers send stop when the request names one function.')
+  if (t.untyped) stop('FORMAT', 'tool_calls type', 'Every call needs the type function in one of its events.')
+  if (t.doneOnly) stop('DONE_ONLY')
+  if (p && JSON.stringify(colors.sort()) !== JSON.stringify(expectsPair(p) ? ['blue', 'green'] : ['blue'])) stop('UNEXPECTED')
+}
+
+// Check one decoded body. A probe adds the exact calls that its request asked for.
+export function check(body: string, responses: boolean, stream: boolean, probe?: Plan): Finding {
+  const at: At = { probe, frames: [] }
+  try {
+    if (stream) dataFrames(body, at)
+    const turn = !stream ? jsonTurn(responses, parse(body)) : responses ? responseStream(at) : chatStream(at)
+    judge(at, responses, turn)
+    return at.doubt ?? { ...where(at), calls: turn.calls.length }
+  } catch (error) {
+    if (!(error instanceof Signal)) throw error
+    const { code, field, rule, unsure } = error
+    return { ...where(at), code, field, rule, unsure }
+  }
 }
 
 export function expectedMediaType(p: Plan): string {
@@ -285,12 +360,5 @@ export function examine(p: Plan, packet: Packet): Observation {
   const { status, mime, body } = packet
   if (status !== 200) return observe(status, 'HTTP')
   if (!matchesMediaType(p, mime)) return observe(200, 'FORMAT')
-  try {
-    const turn = !p.stream ? jsonTurn(p, parse(body)) :
-      p.agent === 'codex' ? responseStream(p, dataFrames(body)) : chatStream(dataFrames(body))
-    return observe(200, judge(p, turn))
-  } catch (error) {
-    if (error instanceof Signal) return observe(200, error.code)
-    throw error
-  }
+  return observe(200, check(body, p.agent === 'codex', p.stream, p).code)
 }

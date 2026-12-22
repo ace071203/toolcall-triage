@@ -12,6 +12,7 @@ Run `toolcall-triage` from an installed package, or `node src/cli.ts` in a check
 |---|---|
 | `demo CASE [--json] [--out NEW_DIR]` | Generate an in-memory example and run the real validators. No HTTP. |
 | `doctor --agent PROFILE --base-url URL --model MODEL [--runs N] [--timeout SECONDS] [--json] [--out NEW_DIR]` | Run 1–5 comparisons of four ordered POST requests on one explicit local service. |
+| `inspect FILE` | Check one saved response body with any tools and name the place that broke. Text only. No HTTP. |
 | `replay FILE [--json]` | Validate an existing bundle and recompute its verdict. No HTTP or raw stream reconstruction. |
 | `report FILE` | Render an English Markdown issue draft to stdout. No posting. |
 | `clients [--json]` | Print the client matrix recorded in this release. No HTTP, SDK or Python. |
@@ -25,6 +26,16 @@ A new `--out` directory receives `bundle.json` and `issue.md`. Its parent must e
 Output that is piped or redirected is Markdown and is covered by the compatibility promise, as is `--json`. When stdout is an interactive terminal, `demo`, `doctor` and `replay` print a shorter view wrapped to the window (40–100 columns) with a next step. That view is for people and may change. `NO_COLOR` disables its only color, the verdict; the verdict is always spelled out.
 
 Invalid input prints two lines to stderr and exits 2: `Cannot run.` with a fixed reason and fix, then the help command. The text never repeats an argument, path or file content.
+
+## Inspecting a saved response
+
+`inspect FILE` applies the wire rules of this document to one response body that the user saved. It needs no profile. It accepts any function name, any JSON object as arguments and any number of calls, because it does not know the request.
+
+- The file is a regular file of at most 1 MiB in strict UTF-8; a byte order mark is allowed. A body that starts with `{` or `[` is JSON, anything else must contain `data:` lines. The API is detected from the content. A readable body from neither API is invalid input, exit 2.
+- PASS (exit 0) means that no rule was broken. FAIL (exit 1) means a protocol or stream violation. REVIEW (exit 3) covers the signals in the `unknown` category and every case that depends on the unseen request: a `null` type or name in a Chat delta, a finish reason other than `tool_calls` after calls, more than one choice, and call types other than `function`.
+- A doubt about a `null` field or the finish reason does not end the check. A definite violation found later takes precedence.
+- The location is the event number (from 1, `[DONE]` included), the line of the first `data:` line of that event and the field. A finding about a complete Chat call points to the event that opened the call. Locations that do not apply are left out.
+- The output contains the signal, positions, field names and fixed rules. It never contains a value, name, ID, text or path from the file. The text is for people and may change; the exit codes are stable. Nothing is saved, and the result is not `tct/1` evidence.
 
 ## Client comparison
 
@@ -78,7 +89,8 @@ These labels name experiments. They do not establish that a specific client rele
 
 ### T11 clarifications
 
-- In a Chat delta, `null` for `id`, `type`, `name` or `role` means the field was omitted, and so does an empty `id`. A call whose ID was only ever empty is still `MISSING_ID`. An empty `type`, `name` or `role` is `FORMAT`, because the pinned OpenAI Node or Vercel client rejects each of them. The OpenAI Node stream helper also rejects a `null` name when the request declares a strict tool, so `OK` is not a promise that every client accepts the stream.
+- In a Chat delta, `null` for `id` or `role` means the field was omitted, and so does an empty `id`. A call whose ID was only ever empty is still `MISSING_ID`. An empty `type`, `name` or `role` is `FORMAT`, because the pinned OpenAI Node or Vercel client rejects each of them.
+- A `null` `type` or `name` in a Chat delta is `FORMAT` in a probe. The OpenAI Node stream helper rejects both when the request declares a strict tool, as every probe does. It accepts them without a strict tool, so `inspect` answers REVIEW. Version 0.1.0 counted them as omitted. `OK` is still not a promise that every client accepts the stream.
 - By the end of a Chat stream each call needs the type `function`. An explicit role other than `assistant` is `FORMAT` in JSON and streams.
 - A Responses response ID may be omitted, as in reduced fixtures. If present it must be a nonempty string, or the signal is `FORMAT`. All lifecycle events that carry one must agree. If any output item was streamed, the final output lists exactly the streamed items; an extra or missing item is `STREAM_ORDER`. The empty-summary exception from T08 still applies.
 - Header count is not limited separately from header bytes, so a late duplicate `Content-Type` cannot be hidden.

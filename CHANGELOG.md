@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `inspect FILE` checks a Chat Completions or Responses body that you saved, with any tools. It names the event, line, field and rule that broke, and prints no value from the file.
+
+### Fixed
+
+- A Chat stream that sends `null` as the function name or type in a later event is now `FORMAT` in `doctor` instead of `OK`. The pinned OpenAI Node helper rejects it for the strict tool that the probe declares.
+
+### Documentation
+
+- The comparison with related projects now includes four tools that the first review missed.
+
 ## 0.1.0 (2026-12-22)
 
 First public release. The npm package adds install instructions and package metadata to the `v0.1.0` tag; its behavior is the same.

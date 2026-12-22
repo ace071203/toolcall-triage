@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { inspect } from '../src/inspect.ts'
+import { terminalInspection } from '../src/terminal.ts'
+import { maxBytes } from '../src/transport.ts'
+
+const secret = 'SECRET_SENTINEL_INSPECT'
+const sse = (events: object[], end = '') => events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('') + end
+const chunk = (delta: object, finish_reason: string | null = null) => ({choices: [{index: 0, delta, finish_reason}]})
+const open = (index: number, id: string, name = 'search', args = '') =>
+  chunk({tool_calls: [{index, id, type: 'function', function: {name, arguments: args}}]})
+const more = (index: number, args: string, fn: object = {}, extra: object = {}) =>
+  chunk({tool_calls: [{index, ...extra, function: {arguments: args, ...fn}}]})
+const chat = (...events: object[]) => sse([...events, chunk({}, 'tool_calls')], 'data: [DONE]\n\n')
+const nested = '{"query":"a \\"quoted\\" word","filters":{"tags":["x","y"]},"limit":5}'
+const at = (body: string) => {
+  const r = inspect(body)
+  assert(r)
+  return {verdict: r.verdict, code: r.code, event: r.event, line: r.line, field: r.field}
+}
+
+// The probe knows its own tool. A saved response can hold any tool.
+test('inspect accepts any tool, nested arguments and several calls', () => {
+  const body = chat(open(0, 'a'), more(0, nested.slice(0, 20)), more(0, nested.slice(20)), open(1, 'b', 'read_file', '{"path":"x"}'))
+  const r = inspect(body)
+  assert.deepEqual([r?.verdict, r?.code, r?.protocol, r?.stream, r?.events, r?.calls], ['PASS', 'OK', 'Chat Completions', true, 6, 2])
+  const json = JSON.stringify({choices: [{index: 0, finish_reason: 'tool_calls', message: {role: 'assistant',
+    tool_calls: [{id: 'a', type: 'function', function: {name: 'search', arguments: nested}}]}}]}, null, 2)
+  assert.deepEqual([inspect(json)?.verdict, inspect(json)?.stream, inspect(json)?.calls], ['PASS', false, 1])
+  assert.equal(inspect('\uFEFF' + body.replaceAll('\n', '\r\n'))?.verdict, 'PASS')
+})
+
+test('inspect names the event, line and field that broke', () => {
+  const start = open(0, 'a')
+  // Lines count from the top of the file, comments and event names included.
+  const labelled = ': comment\n\n' + chat(start, more(0, '{}'), open(0, 'b')).replaceAll('data: {', 'event: x\ndata: {')
+  assert.deepEqual(at(labelled), {verdict: 'FAIL', code: 'INDEX_COLLISION', event: 3, line: 10, field: 'choices[0].delta.tool_calls[0].id'})
+  assert.deepEqual(at(chat(start, more(0, '{}'), open(1, 'a', 'other', '{}'))),
+    {verdict: 'FAIL', code: 'DUPLICATE_ID', event: 3, line: 5, field: 'call 2, id'})
+  assert.deepEqual(at(chat(start, more(0, '{"query":"cut'))),
+    {verdict: 'FAIL', code: 'ARG_JSON', event: 1, line: 1, field: 'call 1, arguments'})
+  assert.deepEqual(at(chat(start, more(0, 5 as never))),
+    {verdict: 'FAIL', code: 'ARG_TYPE', event: 2, line: 3, field: 'choices[0].delta.tool_calls[0].function.arguments'})
+  assert.deepEqual(at(sse([start]) + 'data: {broken\n\n'), {verdict: 'FAIL', code: 'FORMAT', event: 2, line: 3, field: undefined})
+  assert.deepEqual(at(sse([start]) + 'data: {"choices"'), {verdict: 'FAIL', code: 'END_MISSING', event: 2, line: 3, field: undefined})
+  assert.deepEqual(at(sse([start, chunk({}, 'tool_calls')])), {verdict: 'FAIL', code: 'END_MISSING', event: 2, line: 3, field: undefined})
+})
+
+test('inspect locates the unopened reasoning part that a live server sent', () => {
+  const call = {type: 'function_call', id: 'f', call_id: 'c', name: 'search', arguments: nested, status: 'completed'}
+  const note = {type: 'reasoning', id: 'r', summary: []}
+  const events = (opened: boolean) => sse([
+    {type: 'response.created', response: {id: 'x', status: 'in_progress', output: []}},
+    {type: 'response.output_item.added', output_index: 0, item: note},
+    ...(opened ? [{type: 'response.reasoning_summary_part.added', output_index: 0, summary_index: 0, item_id: 'r'}] : []),
+    {type: 'response.reasoning_summary_text.delta', output_index: 0, summary_index: 0, item_id: 'r', delta: secret},
+    {type: 'response.output_item.done', output_index: 0, item: note},
+    {type: 'response.output_item.added', output_index: 1, item: {...call, arguments: '', status: 'in_progress'}},
+    {type: 'response.function_call_arguments.delta', output_index: 1, item_id: 'f', delta: nested},
+    {type: 'response.function_call_arguments.done', output_index: 1, item_id: 'f', arguments: nested},
+    {type: 'response.output_item.done', output_index: 1, item: call},
+    {type: 'response.completed', response: {id: 'x', status: 'completed', output: [note, call]}}
+  ])
+  assert.equal(inspect(events(true))?.verdict, 'PASS')
+  assert.deepEqual(at(events(false)), {verdict: 'FAIL', code: 'STREAM_ORDER', event: 3, line: 5, field: 'summary_index'})
+  // The README shows the real recording. Everything below the position must match.
+  const shown = terminalInspection(inspect(events(false))!).split('\n').slice(5).join('\n')
+  assert.match(shown, /^Field +summary_index\nRule/)
+  assert(readFileSync('README.md', 'utf8').replaceAll('\r\n', '\n').includes(shown))
+})
+
+test('inspect does not call it a failure when the unseen request decides', () => {
+  const start = open(0, 'a')
+  // The pinned Node helper rejects these only for a strict tool.
+  for (const body of [chat(start, more(0, '{}', {name: null})), chat(start, more(0, '{}', {}, {type: null}))])
+    assert.deepEqual([at(body).verdict, at(body).code, at(body).event], ['REVIEW', 'FORMAT', 2])
+  // Some servers send stop when the request names one function.
+  assert.deepEqual([at(sse([open(0, 'a', 'search', '{}'), chunk({}, 'stop')], 'data: [DONE]\n\n')).verdict], ['REVIEW'])
+  // Valid API features outside this check are not server defects.
+  assert.equal(at(sse([{choices: [chunk({}).choices[0], chunk({}).choices[0]]}], 'data: [DONE]\n\n')).verdict, 'REVIEW')
+  assert.equal(at(chat(chunk({tool_calls: [{index: 0, id: 'a', type: 'custom', custom: {name: 'x', input: ''}}]}))).verdict, 'REVIEW')
+  assert.deepEqual([at(sse([chunk({content: 'hi'}), chunk({}, 'stop')], 'data: [DONE]\n\n')).code], ['NO_CALL'])
+  assert.deepEqual([at('{"error":{"message":"' + secret + '"}}').verdict, at('{"error":{}}').code], ['REVIEW', 'API_ERROR'])
+})
+
+test('a doubt never hides a definite failure later in the file', () => {
+  const doubtful = more(0, '{}', {name: null})
+  assert.deepEqual(at(chat(open(0, 'a'), doubtful, open(0, 'b'))),
+    {verdict: 'FAIL', code: 'INDEX_COLLISION', event: 3, line: 5, field: 'choices[0].delta.tool_calls[0].id'})
+  assert.equal(at(chat(open(0, 'a'), doubtful, open(1, 'a', 'x', '{}'))).code, 'DUPLICATE_ID')
+})
+
+test('inspect refuses input it cannot recognize', () => {
+  for (const body of ['', 'plain text', '{"schema":"tct/1"}', '[]', sse([{type: 'message_start'}])]) assert.equal(inspect(body), undefined, body)
+})
+
+test('the inspect command reports a location, never a value from the file', t => {
+  const dir = mkdtempSync(join(tmpdir(), secret))
+  t.after(() => rmSync(dir, {recursive: true, force: true}))
+  const run = (body: string | Buffer, ...extra: string[]) => {
+    const file = join(dir, secret + '.sse')
+    writeFileSync(file, body)
+    const r = spawnSync(process.execPath, ['src/cli.ts', 'inspect', file, ...extra], {encoding: 'utf8'})
+    assert(!(r.stdout + r.stderr).includes(secret))
+    return r
+  }
+  const named = open(0, secret, secret)
+  const bad = run(chat(named, more(0, '{"' + secret + '":1}'), open(0, secret + '2')))
+  assert.equal(bad.status, 1)
+  assert.match(bad.stdout, /^FAIL {2}INDEX_COLLISION · Chat Completions stream · 5 events\n/)
+  assert.match(bad.stdout, /\nWhere +Event 3, line 5\nField +choices\[0\]\.delta\.tool_calls\[0\]\.id\nRule +\S/)
+  const good = run(chat(named, more(0, '{"' + secret + '":1}')))
+  assert.equal(good.status, 0)
+  assert.match(good.stdout, /^PASS {2}Chat Completions stream · 4 events · 1 call\n/)
+  assert.equal(run(chat(named, more(0, '{}', {name: null}))).status, 3)
+
+  const refused: [string | Buffer, RegExp, ...string[]][] = [
+    [secret, /neither/],
+    [Buffer.from('\uFEFF' + chat(named), 'utf16le'), /not UTF-8.*curl -o/],
+    [Buffer.alloc(maxBytes + 1, 32), /1 MiB/],
+    [chat(named), /inspect prints text only/, '--json'],
+    [chat(named), /--out works with/, '--out', join(dir, 'x')]
+  ]
+  for (const [body, message, ...extra] of refused) {
+    const r = run(body, ...extra)
+    assert.deepEqual([r.status, r.stdout], [2, ''], String(message))
+    assert.match(r.stderr, message)
+  }
+  assert.equal(run(Buffer.concat([Buffer.from(chat(open(0, 'a', 'search', '{}'))), Buffer.alloc(maxBytes)]).subarray(0, maxBytes)).status, 1)
+})

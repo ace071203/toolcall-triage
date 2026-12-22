@@ -10,19 +10,21 @@ One TypeScript process handles each product CLI command. Data moves from a sourc
 | [profiles.ts](src/profiles.ts) | Profile, slot, model | Return the endpoint path and synthetic payload. Never load the user's settings. |
 | [scenarios.ts](src/scenarios.ts) | Plan and named scenario | Return a synthetic packet in memory for offline tests and demos |
 | [transport.ts](src/transport.ts) | Plan and local port | POST directly to loopback, bound time and bytes, hand data to the validator and return only an observation |
-| [wire.ts](src/wire.ts) | Packet and plan | Decode JSON or SSE, assemble one turn, classify the first mismatching field |
+| [wire.ts](src/wire.ts) | Packet and plan, or a saved body | Decode JSON or SSE, assemble one turn, classify the first mismatching field and its position |
+| [inspect.ts](src/inspect.ts) | Text of a saved body | Detect the API, run the same checks without a probe, derive PASS, FAIL or REVIEW |
 | [signals.ts](src/signals.ts) | Fixed enum | Associate each code with the observed boundary and auditable wording |
 | [report.ts](src/report.ts) | Four validated observations | Derive a verdict, interpret control evidence, format Markdown and preserve the versioned bundle shape |
 | [terminal.ts](src/terminal.ts) | Validated single run or series | Short view for an interactive terminal. Piped output keeps the Markdown from `report.ts` and `series.ts`. |
 | [clients.ts](src/clients.ts) | `recorded.json`, saved by the lab | Print the recorded client matrix. Measures nothing. |
 | [series.ts](src/series.ts) | Single bundle or closed series wrapper | Validate each run through the single-run validator, count verdicts and per-slot pairs, and render series Markdown |
 
-### Four independent entry paths
+### Five independent entry paths
 
 1. **Demo** builds packets from authored scenarios. It shares the production validation path and never opens a socket.
 2. **Doctor** uses one explicit local port. The packet lives in memory only. Each of 1–5 sequential comparisons produces four observations. An unsuccessful POST also produces a row.
 3. **Replay and report** read only a small local evidence file. No request is rebuilt from an untrusted field. The same assessment function powers these three paths.
 4. **Clients** prints a file shipped with the release. It takes no input and opens no connection.
+5. **Inspect** reads one saved response, up to 1 MiB, and prints a position and fixed wording. The body is discarded; the result never becomes a bundle.
 
 ## Development-only client lab
 

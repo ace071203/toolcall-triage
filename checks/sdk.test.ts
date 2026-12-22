@@ -75,7 +75,7 @@ test('Chat continuation fields: the validator next to the Node helper for the sa
   const p = plan('opencode', 'control-sse', 'synthetic')
   const chunk = (delta: object, finish_reason: string | null = null) =>
     ({id: 'c', object: 'chat.completion.chunk', created: 1, model: 'synthetic', choices: [{index: 0, delta, finish_reason}]})
-  const read = async (extra: object, fn: object, delta: object = {}) => {
+  const read = async (extra: object, fn: object, delta: object = {}, strict = true) => {
     const events = [
       chunk({role: 'assistant', tool_calls: [{index: 0, id: 'a', type: 'function', function: {name: 'echo_color', arguments: ''}}]}),
       chunk({...delta, tool_calls: [{index: 0, ...extra, function: {arguments: '{"color":"blue"}', ...fn}}]}),
@@ -85,7 +85,8 @@ test('Chat continuation fields: the validator next to the Node helper for the sa
     const client = new OpenAI({apiKey: 'synthetic', baseURL: 'http://127.0.0.1:1/v1', maxRetries: 0,
       fetch: async () => new Response(body, {headers: {'Content-Type': 'text/event-stream'}})})
     // The strict tool declaration matters: the helper checks identity only with it.
-    const {stream: _stream, ...payload} = p.payload
+    const {stream: _stream, ...payload} = structuredClone(p.payload) as {stream: unknown, tools: {function: {strict: boolean}}[]}
+    payload.tools[0].function.strict = strict
     const accepted = await client.chat.completions.stream(payload as never).finalChatCompletion()
       .then(r => r.choices[0].message.tool_calls?.length === 1, error => {
         if (error instanceof OpenAI.OpenAIError) return false
@@ -97,10 +98,14 @@ test('Chat continuation fields: the validator next to the Node helper for the sa
   assert.deepEqual(await read({id: ''}, {}), ['OK', true])
   assert.deepEqual(await read({type: ''}, {}), ['FORMAT', false])
   assert.deepEqual(await read({}, {name: ''}), ['FORMAT', false])
-  // Known differences. This helper skips an empty role, which the Vercel provider
-  // rejects. It rejects a null name, which the validator counts as omitted.
+  assert.deepEqual(await read({id: null}, {}), ['OK', true])
+  assert.deepEqual(await read({type: null}, {}), ['FORMAT', false])
+  assert.deepEqual(await read({}, {name: null}), ['FORMAT', false])
+  // Without a strict tool the helper accepts both, so inspect answers REVIEW.
+  assert.equal((await read({type: null}, {}, {}, false))[1], true)
+  assert.equal((await read({}, {name: null}, {}, false))[1], true)
+  // Known difference: this helper skips an empty role, which the Vercel provider rejects.
   assert.deepEqual(await read({}, {}, {role: ''}), ['FORMAT', true])
-  assert.deepEqual(await read({}, {name: null}), ['OK', false])
 })
 
 test('Responses text parts: the Node helper rejects the same unopened part as the validator', async () => {

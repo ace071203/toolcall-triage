@@ -1,6 +1,7 @@
 import { styleText } from 'node:util'
 import { questions, slots } from './profiles.ts'
 import { assess, type Bundle } from './report.ts'
+import type { Inspection } from './inspect.ts'
 import { assessSeries, type Series } from './series.ts'
 import { signals, type Code } from './signals.ts'
 
@@ -74,4 +75,25 @@ export function terminalSeries(series: Series, columns?: number, paint = plain):
     ...field('Finding', 'These observations cover this comparison only. Differences do not establish sampling variance or a root cause.', width),
     ...field('Next', series.runs.some(r => timedOut(r.rows)) && ['REVIEW', 'BLOCKED'].includes(verdict) ? slow : next[verdict], width)
   ].join('\n').replace(/\n\n\n+/g, '\n\n') + '\n'
+}
+
+const inspected: Record<Inspection['verdict'], string> = {
+  PASS: 'If a client still loses a call, compare what it returned with this file.',
+  FAIL: 'The saved response breaks the format. Look at the server or gateway before the client.',
+  REVIEW: 'The file alone cannot settle this. Compare it with the request that was sent.'
+}
+const count = (n: number, what: string) => n + ' ' + what + (n === 1 ? '' : 's')
+
+export function terminalInspection(i: Inspection, columns?: number, paint = plain): string {
+  const width = clamp(columns), place = [i.event && 'Event ' + i.event, i.line && 'line ' + i.line].filter(Boolean).join(', ')
+  return [
+    paint(tone[i.verdict], i.verdict) + '  ' + [i.code !== 'OK' && i.code,
+      [i.protocol, i.stream ? 'stream' : 'JSON'].filter(Boolean).join(' '),
+      i.events && count(i.events, 'event'), i.calls && count(i.calls, 'call')].filter(Boolean).join(' · '), '',
+    ...wrap(i.code === 'OK' ? 'Every call has an ID, a name and arguments that form a JSON object.' : signals[i.code][1], width), '',
+    ...place ? field('Where', place, width) : [],
+    ...i.field ? field('Field', i.field, width) : [],
+    ...i.rule ? field('Rule', i.rule, width) : [],
+    ...field('Next', inspected[i.verdict], width)
+  ].join('\n') + '\n'
 }

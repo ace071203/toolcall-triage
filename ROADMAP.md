@@ -4,6 +4,7 @@ No dates are promised. An item moves up when a reproducible report shows that it
 
 ## Next
 
+- **Saved responses in the client comparison.** `inspect` checks the format only. Reading the same file with the SDKs a user has installed would show which client loses a call. A saved file has no expected result, so the output could say that clients differ, not which one is right.
 - **A second live server.** [One server and one small model](docs/LIVE_VALIDATION.md) were tested. Another server would show which findings are specific to it.
 - **Live responses in the client matrix.** The unopened reasoning part was found by SDKs, not by the validator. Add a reduced, invented version as a matrix case.
 - **Second version pair.** The version comparison covers one known change in Pydantic AI. A second client with an unchanged and a changed case would test the classifier on something it was not built around.
