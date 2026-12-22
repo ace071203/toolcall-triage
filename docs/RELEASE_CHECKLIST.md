@@ -17,7 +17,7 @@ For `0.2.0`, with the record of the first public release, `0.1.0`. A checked box
 
 - [x] Make the repository public. Approved and done on 2026-12-22, with the full Git history.
 - [x] Publish 0.1.0 to npm from the account `ace071203`. Approved on 2026-12-22. Trademarks were not checked.
-- [ ] Push `main`, tag `v0.2.0`, create the GitHub release and publish 0.2.0 to npm. Do them together: the README describes `inspect`, which 0.1.0 does not have.
+- [x] Push `main`, tag `v0.2.0`, create the GitHub release and publish 0.2.0 to npm. Approved and done on 2026-12-22. The published file is identical to the verified one, and `npx` ran it from the npm registry with an empty cache on Windows and Ubuntu.
 
 ## Repository settings
 
@@ -46,7 +46,7 @@ For each version:
 
 1. Sign in with an npm account that uses two-factor authentication. **npm publishes the account's email address with every version, and later changes do not remove it.**
 2. Commit and push first, because the npm page takes its banner and links from the repository.
-3. Run `npm publish`. Then run `npx toolcall-triage demo namespace-flat` in an empty folder and check the package page.
+3. Run `npm publish`. npm can take a few minutes to show the version after it accepts the upload; do not publish again. Then run `npx toolcall-triage demo namespace-flat` in an empty folder and check the package page.
 
 If something is wrong after publishing, deprecate the version and release a fix. Do not reuse a version number.
 
