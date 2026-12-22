@@ -171,6 +171,9 @@ test('other choices, other call types and a cut never hide a violation', () => {
   const moved = {choices: [{...choice(1)}, {...choice(0), finish_reason: 'tool_calls'}]}
   assert.deepEqual([at(JSON.stringify(moved)).code, at(JSON.stringify(moved)).field], ['FINISH', 'choices[1].finish_reason'])
 
+  const unended = sse([{choices: [{index: 1, delta: {}, finish_reason: 'stop'}, {index: 0, delta: {}, finish_reason: null}]}], 'data: [DONE]\n\n')
+  assert.deepEqual([at(unended).code, at(unended).field], ['END_MISSING', 'choices[1].finish_reason'])
+
   const custom = (id: string) => ({index: 0, id, type: 'custom', custom: {name: 'x', input: ''}})
   const field = 'choices[0].delta.tool_calls[0].'
   const reused = at(chat(chunk({tool_calls: [custom('a')]}), chunk({tool_calls: [{index: 0, id: 'b'}]})))

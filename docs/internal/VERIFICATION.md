@@ -136,10 +136,25 @@ An external review patch then tightened the text part lifecycle. Claude reviewed
 
 Written by Claude after an outside review of 0.1.0. The new tests failed before the change. The review of this work is recorded below.
 
-- **Validator unchanged except for the fix.** The previous and the new validator ran on 450,000 mutated bodies built from the demo scenarios and the T08 fixtures. They differed in 233 cases. In each one the new signal was `FORMAT` and the body contained a `null` type or name.
+- **Validator unchanged except for the null fix, before the review.** The previous and the new validator ran on 450,000 mutated bodies built from the demo scenarios and the T08 fixtures. They differed in 233 cases. In each one the new signal was `FORMAT` and the body contained a `null` type or name.
 - **Real responses.** All 176 recorded Ollama responses were passed to `inspect`. The 30 Responses streams that OpenAI Node rejects gave `STREAM_ORDER` at `summary_index`, the field that the earlier manual analysis had found. Complete calls gave PASS and answers without a call gave REVIEW.
 - **Null fields.** OpenAI Node 7.80.0 rejected a `null` type or name in a later delta for a strict tool and accepted both without one. Vercel AI SDK 7.1.17 accepted both.
 - **Not verified:** saved responses from servers other than Ollama, and macOS.
+
+### Independent review of 0.2.0
+
+Codex (`gpt-6.3-astra`, effort high) reviewed `inspect` in disposable clones and changed no project files. Claude wrote a failing test for each confirmed defect before the fix.
+
+| Reviewed | Result | Outcome |
+|---|---|---|
+| `cff6e52` | Stopped at a usage limit before its conclusion. Its recorded probes showed a printed `output_index`, misread events with several data lines, and wrong verdicts for several choices, background responses, custom calls and a numeric response ID. | Fixed in `33cee35` |
+| `33cee35` | Not ready: 13 findings, among them an object as `status` that stopped `doctor`. | `dd5e66e`. One was settled in the specification: the pinned OpenAI Node and Vercel clients accept a `null` role in a complete message. |
+| `dd5e66e` | Not ready: the 13 were resolved, seven new ones, none in `doctor`. | Fixed in `058ee5f` |
+| `058ee5f` | Ready: the seven were resolved. One low finding, a wrong position for a missing finish reason. | Fixed afterwards, checked by its test only |
+
+- **`doctor` against 0.1.0.** Claude compared the validators on 1,522,171 mutated bodies while the findings were fixed, and Codex on 23,880 of its own at `058ee5f`. Every difference is one of the fixes in the [changelog](../../CHANGELOG.md).
+- **Commands against 0.1.0.** 165 runs of the published and the new package, with evidence written by 0.1.0 and a loopback server, differed only in the help and in the list of commands in one error message.
+- **Installed package.** The packed 0.2.0 was installed by `npx` from a loopback registry with an empty cache on Windows and Ubuntu, and `inspect` was run for each exit code.
 
 ## Original baseline boundaries
 

@@ -208,7 +208,7 @@ function chatStream(at: At): Turn {
     checkCut(at)
     stop('END_MISSING', undefined, 'The stream must end with data: [DONE].')
   }
-  if (finish == null) stop('END_MISSING', 'choices[0].finish_reason', 'No event carried a finish_reason.')
+  if (finish == null) stop('END_MISSING', (path ?? 'choices[0]') + '.finish_reason', 'No event carried a finish_reason.')
   at.frame = undefined
   for (let i = 0; i < parts.size; i++) if (!parts.has(i)) stop('STREAM_ORDER', 'tool_calls index', 'Call indexes must start at 0 and have no gaps.')
   const calls = [...parts.values()]
