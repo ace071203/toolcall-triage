@@ -47,6 +47,11 @@ test('Chat streams need a function type and an assistant role', () => {
   }
 })
 
+test('an object as the response status is an observation, not a crash', () => {
+  const json = plan('codex', 'control-json', 'x')
+  assert.equal(examine(json, {status: 200, mime: 'application/json', body: '{"status":{"toString":0},"output":[]}'}).code, 'FORMAT')
+})
+
 const call = {type: 'function_call', id: 'i0', call_id: 'c0', name: 'echo_color', arguments: '{"color":"blue"}', status: 'completed'}
 const note = {type: 'message', id: 'm0', content: []}
 function responses({index = 0, created = 'r' as unknown, done = 'r' as unknown, output = [call] as object[]} = {}) {

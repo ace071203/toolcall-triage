@@ -24,12 +24,13 @@ This is a real stream from Ollama 0.40.22. Finding the same cause by hand took a
 
 - Reads one Chat Completions or Responses body, as JSON or as an event stream, with any tools and any number of calls.
 - Opens no connection and saves nothing. It prints positions, field names and fixed rules, never a value from your file.
-- Answers `REVIEW` instead of `FAIL` when the request, which the file does not contain, decides whether the response is wrong.
+- Answers `REVIEW` instead of `FAIL` when the file alone does not settle it, for example when the request decides or the response uses a feature that is not checked.
 
 ## Fixed
 
 - `doctor` reported `OK` for a Chat stream that sends `null` as the function name or type in a later event. OpenAI's Node helper rejects that for the strict tool `doctor` declares. The result is now `FORMAT`.
-- A Responses JSON body whose ID is not a string is now `FORMAT` too, as it already was in streams.
+- A Responses JSON body whose ID is empty or not a string is now `FORMAT` too, as it already was in streams.
+- A malformed content part in a Responses message is `FORMAT`, also after a part with tool-like text.
 
 ## Upgrading from 0.1.0
 

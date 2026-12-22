@@ -102,7 +102,7 @@ Next     The saved response breaks the format. Look at the server or gateway
          before the client.
 ```
 
-It opens no connection and prints positions, field names and fixed rules, never a value from your file. `REVIEW` means that the request, which the file does not contain, decides whether the response is wrong. In Windows PowerShell use `curl.exe` and keep `-o`: `>` changes the encoding.
+It opens no connection and prints positions, field names and fixed rules, never a value from your file. `REVIEW` means that the file alone does not settle it: the answer depends on the request, the response holds no call or reports an error, or it uses a feature that is not checked. In Windows PowerShell use `curl.exe` and keep `-o`: `>` changes the encoding.
 
 ## Check your own server
 

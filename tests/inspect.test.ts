@@ -81,7 +81,9 @@ test('inspect does not call it a failure when the unseen request decides', () =>
   // Some servers send stop when the request names one function.
   assert.deepEqual([at(sse([open(0, 'a', 'search', '{}'), chunk({}, 'stop')], 'data: [DONE]\n\n')).verdict], ['REVIEW'])
   // Valid API features outside this check are not server defects.
-  assert.equal(at(sse([{choices: [chunk({}).choices[0], chunk({}).choices[0]]}], 'data: [DONE]\n\n')).verdict, 'REVIEW')
+  const both = (i: number) => ({...chunk({}, 'stop').choices[0], index: i})
+  assert.equal(at(sse([{choices: [both(0), both(1)]}], 'data: [DONE]\n\n')).verdict, 'REVIEW')
+  assert.equal(at(sse([{choices: [both(0), both(0)]}], 'data: [DONE]\n\n')).verdict, 'FAIL')
   assert.equal(at(chat(chunk({tool_calls: [{index: 0, id: 'a', type: 'custom', custom: {name: 'x', input: ''}}]}))).verdict, 'REVIEW')
   assert.deepEqual([at(sse([chunk({content: 'hi'}), chunk({}, 'stop')], 'data: [DONE]\n\n')).code], ['NO_CALL'])
   assert.deepEqual([at('{"error":{"message":"' + secret + '"}}').verdict, at('{"error":{}}').code], ['REVIEW', 'API_ERROR'])
@@ -116,7 +118,8 @@ test('an event split over several data lines is read as one event', () => {
 
 test('legal features outside this check are REVIEW, not a server failure', () => {
   const second = {choices: [{index: 1, delta: {}, finish_reason: null}]}
-  assert.deepEqual([at(sse([open(0, 'a'), second], 'data: [DONE]\n\n')).verdict, at(sse([open(0, 'a'), second], 'data: [DONE]\n\n')).event], ['REVIEW', 2])
+  const several = at(chat(open(0, 'a', 'x', '{}'), second))
+  assert.deepEqual([several.verdict, several.event], ['REVIEW', 2])
   for (const status of ['queued', 'in_progress', 'cancelled'])
     assert.equal(at(JSON.stringify({id: 'r', object: 'response', background: true, status, output: []})).verdict, 'REVIEW', status)
   assert.equal(at(JSON.stringify({object: 'response', status: 'odd', output: []})).verdict, 'FAIL')
@@ -137,6 +140,35 @@ test('contradictions inside a Responses body do not pass', () => {
   const changed = inspect(sse([{type: 'response.output_item.added', output_index: 0, item: {type: 'message', id: 'i'}},
     {type: 'response.output_item.done', output_index: 0, item: fc}]))
   assert.deepEqual([changed?.code, changed?.rule], ['STREAM_ORDER', 'The finished item differs from the one that was streamed.'])
+})
+
+test('uncertainty never hides a violation, and a violation is located', () => {
+  const custom = chunk({tool_calls: [{index: 0, id: 'a', type: 'custom', custom: {name: 'x', input: ''}}]})
+  assert.deepEqual([at(chat(custom)).verdict, at(chat(custom)).field], ['REVIEW', 'choices[0].delta.tool_calls[0].type'])
+  assert.deepEqual([at(sse([custom, {choices: 0}], 'data: [DONE]\n\n')).verdict, at(sse([custom, {choices: 0}], 'data: [DONE]\n\n')).event], ['FAIL', 2])
+  assert.equal(at(sse([custom])).code, 'END_MISSING')
+  assert.equal(at(chat(custom, open(1, 'b', 'x', '{"cut'))).code, 'ARG_JSON')
+  assert.equal(at(JSON.stringify({id: 0, background: true, status: 'queued', output: []})).verdict, 'FAIL')
+  // Every call type except function_call is outside this check, with or without a function call.
+  for (const type of ['custom_tool_call', 'web_search_call']) for (const output of [[{type}], [fc, {type}]]) {
+    const r = at(JSON.stringify({status: 'completed', output}))
+    assert.deepEqual([r.verdict, r.code, r.field], ['REVIEW', 'FORMAT', 'output'], type)
+  }
+  // Events before a cut are checked first.
+  const cut = (event: object) => sse([{choices: []}, event]) + 'data:'
+  assert.deepEqual([at(cut({error: {}})).code, at(cut({error: {}})).event], ['API_ERROR', 2])
+  assert.deepEqual([at(cut({choices: 0})).code, at(cut({choices: 0})).event], ['FORMAT', 2])
+  assert.deepEqual([at(cut({choices: []})).code, at(cut({choices: []})).event], ['END_MISSING', 3])
+  const {type: _type, ...untyped} = {index: 0, id: 'a', type: 'function', function: {name: 'f', arguments: '{}'}}
+  assert.deepEqual(at(chat(chunk({}), chunk({tool_calls: [untyped]}))), {verdict: 'FAIL', code: 'FORMAT', event: 2, line: 3, field: 'call 1, type'})
+  assert.deepEqual(at(chat(chunk({}))), {verdict: 'FAIL', code: 'FINISH', event: 2, line: 3, field: 'choices[0].finish_reason'})
+})
+
+test('odd JSON values cannot stop or mislead the check', () => {
+  for (const status of [{toString: 0}, ['queued'], null])
+    assert.deepEqual([at(JSON.stringify({status, output: []})).verdict, at(JSON.stringify({status, output: []})).field], ['FAIL', 'status'])
+  const message = (text: string) => JSON.stringify({status: 'completed', output: [fc, {type: 'message', content: [{text}, 0]}]})
+  for (const text of ['', '<function=']) assert.deepEqual([at(message(text)).code, at(message(text)).field], ['FORMAT', 'output[1].content'])
 })
 
 test('inspect refuses input it cannot recognize', () => {
@@ -176,5 +208,6 @@ test('the inspect command reports a location, never a value from the file', t =>
     assert.deepEqual([r.status, r.stdout], [2, ''], String(message))
     assert.match(r.stderr, message)
   }
+  assert.equal(run(':\0\ndata: {"error":{}}\n\n').status, 3)
   assert.equal(run(Buffer.concat([Buffer.from(chat(open(0, 'a', 'search', '{}'))), Buffer.alloc(maxBytes, 32)]).subarray(0, maxBytes)).status, 1)
 })

@@ -2,7 +2,7 @@
 
 ## 0.2.0 (2026-12-22)
 
-Adds one command. Existing commands, evidence files and exit codes keep working; only the two fixes below change a result.
+Adds one command. Existing commands, evidence files and exit codes keep working; only the fixes below change a result.
 
 ### Added
 
@@ -11,7 +11,8 @@ Adds one command. Existing commands, evidence files and exit codes keep working;
 ### Fixed
 
 - A Chat stream that sends `null` as the function name or type in a later event is now `FORMAT` in `doctor` instead of `OK`. The pinned OpenAI Node helper rejects it for the strict tool that the probe declares.
-- A Responses JSON body with an ID that is not a string is now `FORMAT`, as the specification already said and as streams already did.
+- A Responses JSON body with an empty ID or one that is not a string is now `FORMAT`, as the specification already said and as streams already did.
+- A malformed content part in a Responses message is `FORMAT`, also after a part with tool-like text.
 
 ### Documentation
 
