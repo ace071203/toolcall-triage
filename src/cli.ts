@@ -137,7 +137,8 @@ function inspectFile(file: string): number {
   try {
     text = new TextDecoder('utf-8', {fatal: true}).decode(bytes)
     // UTF-16 without a byte order mark decodes as characters alternating with NUL.
-    if (/^(?:[^\0]\0[^\0]\0|\0[^\0]\0[^\0])/.test(text)) throw new Error()
+    // Such text never has a data line. A UTF-8 stream may hold NUL in a comment.
+    if (/^(?:[^\0]\0[^\0]\0|\0[^\0]\0[^\0])/.test(text) && !/^data/m.test(text)) throw new Error()
   } catch { refuse('The file is not UTF-8. Save the response with curl -o FILE; > in Windows PowerShell changes the encoding.') }
   const result = inspect(text)
   if (!result) refuse('The file holds neither a Chat Completions nor a Responses body. Save the response body only, as JSON or as the raw event stream.')

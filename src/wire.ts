@@ -5,7 +5,8 @@ export type Packet = { status: number, mime: string, body: string }
 type Obj = Record<string, unknown>
 type Frame = { data: string, line: number }
 // events: for Chat streams, the frame that opened each call. ended: the frame with the finish reason.
-type Turn = { calls: Obj[], marker: boolean, finish?: unknown, doneOnly?: boolean, custom?: boolean, events?: number[], ended?: number }
+// path: the position of the checked choice in its list.
+type Turn = { calls: Obj[], marker: boolean, finish?: unknown, doneOnly?: boolean, path?: string, events?: number[], ended?: number }
 export type Finding = { code: Code, field?: string, rule?: string, unsure?: boolean,
   event?: number, line?: number, events?: number, calls?: number }
 // Where the check is now. Without a probe any tool is accepted, and the first
@@ -54,17 +55,20 @@ function checkType(at: At, x: unknown, field: string) {
 }
 function chatCall(at: At, x: Obj, field: string): Obj {
   checkType(at, x.type, field + '.type')
-  if (x.type !== 'function') return { type: x.type }
+  if (x.type !== 'function') return { type: x.type, call_id: x.id }
   const fn = object(x.function, field + '.function')
   return { type: x.type, call_id: x.id, name: fn.name, arguments: fn.arguments }
 }
-function firstChoice(at: At, choices: unknown[]): Obj | undefined {
+function firstChoice(at: At, choices: unknown[], key: 'message' | 'delta'): { choice: Obj, path: string } | undefined {
   const all = choices.map((x, i) => {
     const choice = object(x, 'choices[' + i + ']')
-    index(choice.index, 'choices[' + i + '].index')
-    return choice
+    const path = 'choices[' + i + ']'
+    // Of a further choice, only the shape and the role are checked.
+    if (index(choice.index, path + '.index') > 0)
+      checkRole(object(choice[key], path + '.' + key).role, path + '.' + key + '.role')
+    return { choice, path }
   })
-  const first = all.filter(c => c.index === 0)
+  const first = all.filter(c => c.choice.index === 0)
   if (first.length > 1) stop('FORMAT', 'choices', 'Two choices have index 0.')
   if (first.length < all.length) doubt(at, 'FORMAT', 'choices', 'Only the choice with index 0 is checked.')
   return first[0]
@@ -95,20 +99,22 @@ function jsonTurn(at: At, responses: boolean, data: Obj, streamed = false): Turn
     // Check every part first. A search would stop at the first match.
     const parts = output.flatMap((o, i) => o.type !== 'message' ? [] :
       list(o.content, 'output[' + i + '].content').map(part => object(part, 'output[' + i + '].content')))
+    if (!at.probe && output.some(o => typeof o.type === 'string' && o.type !== 'function_call' && o.type.endsWith('_call')))
+      doubt(at, 'FORMAT', 'output', 'The response also holds another kind of tool call. Only function calls are checked.')
     output.forEach((o, i) => { if (o.type === 'function_call') checkFinalCall(o, 'output[' + i + ']') })
-    return { calls: output.filter(o => o.type === 'function_call'), marker: parts.some(part => marker(part.text)),
-      custom: output.some(o => typeof o.type === 'string' && o.type !== 'function_call' && o.type.endsWith('_call')) }
+    return { calls: output.filter(o => o.type === 'function_call'), marker: parts.some(part => marker(part.text)) }
   }
   const choices = list(data.choices, 'choices')
   if (!choices.length) stop('FORMAT', 'choices', 'Expected one choice.')
-  const choice = firstChoice(at, choices), path = 'choices[0].message'
-  if (!choice) return stop('FORMAT', 'choices', 'No choice has index 0.')
+  const first = firstChoice(at, choices, 'message')
+  if (!first) return stop('FORMAT', 'choices', 'No choice has index 0.')
+  const { choice } = first, path = first.path + '.message'
   const msg = object(choice.message, path)
   checkRole(msg.role, path + '.role')
   return { calls: list(msg.tool_calls ?? [], path + '.tool_calls').map((x, i) => {
     const field = path + '.tool_calls[' + i + ']'
     return chatCall(at, object(x, field), field)
-  }), marker: marker(msg.content), finish: choice.finish_reason }
+  }), marker: marker(msg.content), finish: choice.finish_reason, path: first.path }
 }
 
 // A bounded response has already been decoded as UTF-8. Keep only dispatched
@@ -148,21 +154,23 @@ function chatStream(at: At): Turn {
   const { frames } = at
   const terminated = frames.at(-1)?.data === '[DONE]'
   const parts = new Map<number, Obj>(), events: number[] = []
-  let content = '', finish: unknown, ended: number | undefined
+  let content = '', finish: unknown, ended: number | undefined, path: string | undefined
   for (const [position, { data: raw }] of (terminated ? frames.slice(0, -1) : frames).entries()) {
     at.frame = position
     const data = parse(raw)
     if (data.error) stop('API_ERROR', 'error', 'The server reported an error inside the stream.')
     const choices = list(data.choices, 'choices')
     if (!choices.length) continue
-    const choice = firstChoice(at, choices)
-    if (!choice) continue
-    if (finish != null) stop('STREAM_ORDER', 'choices[0]', 'Nothing may follow the event that carried finish_reason.')
-    const d = object(choice.delta, 'choices[0].delta')
-    checkRole(d.role, 'choices[0].delta.role')
-    if (d.content != null) content += text(d.content, 'choices[0].delta.content')
-    for (const [i, item] of list(d.tool_calls ?? [], 'choices[0].delta.tool_calls').entries()) {
-      const field = 'choices[0].delta.tool_calls[' + i + ']'
+    const first = firstChoice(at, choices, 'delta')
+    if (!first) continue
+    const { choice } = first, delta = first.path + '.delta'
+    path = first.path
+    if (finish != null) stop('STREAM_ORDER', path, 'Nothing may follow the event that carried finish_reason.')
+    const d = object(choice.delta, delta)
+    checkRole(d.role, delta + '.role')
+    if (d.content != null) content += text(d.content, delta + '.content')
+    for (const [i, item] of list(d.tool_calls ?? [], delta + '.tool_calls').entries()) {
+      const field = delta + '.tool_calls[' + i + ']'
       const t = object(item, field), key = index(t.index, field + '.index')
       if (!parts.has(key)) events.push(position)
       const part: Obj = parts.get(key) ?? { arguments: '' }
@@ -172,14 +180,15 @@ function chatStream(at: At): Turn {
       if (t.type === null) doubt(at, 'FORMAT', field + '.type', strict)
       else if (t.type !== undefined) {
         checkType(at, t.type, field + '.type')
+        if (part.type !== undefined && part.type !== t.type) stop('INDEX_COLLISION', field + '.type', 'This index already belongs to a call of another type.')
         part.type = t.type
       }
       parts.set(key, part)
-      if (part.type !== undefined && part.type !== 'function') continue
       if (t.id != null && t.id !== '') {
         if (part.call_id !== undefined && part.call_id !== t.id) stop('INDEX_COLLISION', field + '.id', 'This index already belongs to a call with another ID.')
         part.call_id = t.id
       }
+      if (part.type !== undefined && part.type !== 'function') continue
       const f = object(t.function ?? {}, field + '.function'), name = field + '.function.name'
       if (f.name === '') stop('FORMAT', name, 'The name must not be empty. Leave it out of later events.')
       if (f.name === null) doubt(at, 'FORMAT', name, strict)
@@ -195,13 +204,15 @@ function chatStream(at: At): Turn {
     finish = choice.finish_reason
     if (finish != null) ended = position
   }
-  checkCut(at)
-  if (!terminated) stop('END_MISSING', undefined, 'The stream must end with data: [DONE].')
+  if (!terminated) {
+    checkCut(at)
+    stop('END_MISSING', undefined, 'The stream must end with data: [DONE].')
+  }
   if (finish == null) stop('END_MISSING', 'choices[0].finish_reason', 'No event carried a finish_reason.')
   at.frame = undefined
   for (let i = 0; i < parts.size; i++) if (!parts.has(i)) stop('STREAM_ORDER', 'tool_calls index', 'Call indexes must start at 0 and have no gaps.')
   const calls = [...parts.values()]
-  return { calls, marker: marker(content), finish, events, ended }
+  return { calls, marker: marker(content), finish, path, events, ended }
 }
 
 function sameItem(x: Obj, y: Obj, expectedArgs = x.arguments): boolean {
@@ -329,28 +340,29 @@ function responseStream(at: At): Turn {
       }
     }
   }
-  checkCut(at)
+  if (!final) checkCut(at)
   return final ?? stop('END_MISSING', undefined, 'response.completed never arrived.')
 }
 
 function judge(at: At, responses: boolean, t: Turn) {
-  const p = at.probe, reason = 'choices[0].finish_reason'
-  at.frame = undefined
-  if (!p && t.custom) doubt(at, 'FORMAT', 'output', 'The response also holds another kind of tool call. Only function calls are checked.')
+  const p = at.probe, reason = t.path + '.finish_reason'
   at.frame = t.ended
   if (t.finish === 'length' || t.finish === 'content_filter') stop('INCOMPLETE', reason, 'The server says the answer was cut short.')
   if (!t.calls.length && t.finish === 'tool_calls') stop('FINISH', reason, 'It says tool_calls, but there is no call.')
   at.frame = undefined
-  if (!t.calls.length) stop(t.marker ? 'MARKUP_ONLY' : 'NO_CALL')
+  if (!t.calls.length) {
+    checkCut(at)
+    stop(t.marker ? 'MARKUP_ONLY' : 'NO_CALL')
+  }
   const ids = new Set<string>(), colors: string[] = []
   const namespace = responses && p?.variant
   for (const [i, call] of t.calls.entries()) {
     const id = call.call_id, at1 = 'call ' + (i + 1) + ', ', idField = at1 + (responses ? 'call_id' : 'id')
     at.frame = t.events?.[i]
-    if (!responses && call.type !== undefined && call.type !== 'function') continue
     if (typeof id !== 'string' || !id.trim()) stop('MISSING_ID', idField, 'Every call needs an ID that is not empty.')
     if (ids.has(id)) stop('DUPLICATE_ID', idField, 'An earlier call already uses this ID.')
     ids.add(id)
+    if (!responses && call.type !== undefined && call.type !== 'function') continue
     if (typeof call.arguments !== 'string') stop('ARG_TYPE', at1 + 'arguments', 'Arguments must be a string that contains JSON.')
     let args: Obj
     try { args = object(JSON.parse(call.arguments)) }
@@ -374,6 +386,7 @@ function judge(at: At, responses: boolean, t: Turn) {
   at.frame = t.events?.[untyped]
   if (untyped >= 0) stop('FORMAT', 'call ' + (untyped + 1) + ', type', 'Every call needs the type function in one of its events.')
   at.frame = undefined
+  checkCut(at)
   if (t.doneOnly) stop('DONE_ONLY')
   if (p && JSON.stringify(colors.sort()) !== JSON.stringify(expectsPair(p) ? ['blue', 'green'] : ['blue'])) stop('UNEXPECTED')
 }

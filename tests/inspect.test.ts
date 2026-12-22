@@ -164,6 +164,34 @@ test('uncertainty never hides a violation, and a violation is located', () => {
   assert.deepEqual(at(chat(chunk({}))), {verdict: 'FAIL', code: 'FINISH', event: 2, line: 3, field: 'choices[0].finish_reason'})
 })
 
+test('other choices, other call types and a cut never hide a violation', () => {
+  const choice = (index: number, role?: string) => ({index, message: {role}, finish_reason: 'stop'})
+  for (const choices of [[choice(1), choice(0, 'user')], [choice(0), choice(1, 'user')]])
+    assert.deepEqual([at(JSON.stringify({choices})).verdict, at(JSON.stringify({choices})).field], ['FAIL', 'choices[1].message.role'])
+  const moved = {choices: [{...choice(1)}, {...choice(0), finish_reason: 'tool_calls'}]}
+  assert.deepEqual([at(JSON.stringify(moved)).code, at(JSON.stringify(moved)).field], ['FINISH', 'choices[1].finish_reason'])
+
+  const custom = (id: string) => ({index: 0, id, type: 'custom', custom: {name: 'x', input: ''}})
+  const field = 'choices[0].delta.tool_calls[0].'
+  const reused = at(chat(chunk({tool_calls: [custom('a')]}), chunk({tool_calls: [{index: 0, id: 'b'}]})))
+  assert.deepEqual(reused, {verdict: 'FAIL', code: 'INDEX_COLLISION', event: 2, line: 3, field: field + 'id'})
+  const retyped = at(chat(open(0, 'a', 'x', '{}'), chunk({tool_calls: [custom('a')]})))
+  assert.deepEqual([retyped.code, retyped.event, retyped.field], ['INDEX_COLLISION', 2, field + 'type'])
+  assert.equal(at(chat(open(1, 'a', 'x', '{}'), chunk({tool_calls: [custom('a')]}))).code, 'DUPLICATE_ID')
+
+  const cut = (body: string) => at(body + 'data:')
+  assert.deepEqual([cut(chat(chunk({}))).code, cut(chat(chunk({}))).event], ['FINISH', 2])
+  const turn = (args: string) => sse([{type: 'response.output_item.added', output_index: 0, item: {...fc, arguments: args}},
+    {type: 'response.function_call_arguments.done', output_index: 0, item_id: 'i', arguments: args},
+    {type: 'response.output_item.done', output_index: 0, item: {...fc, arguments: args}}, completed([{...fc, arguments: args}])])
+  assert.deepEqual([at(turn('{}')).verdict, cut(turn('{')).code], ['PASS', 'ARG_JSON'])
+  for (const whole of [chat(open(0, 'a', 'x', '{}')), turn('{}'), sse([completed([])])]) assert.equal(cut(whole).code, 'END_MISSING')
+
+  const search = {type: 'web_search_call'}
+  assert.deepEqual(at(sse([completed([search])])), {verdict: 'REVIEW', code: 'FORMAT', event: 1, line: 1, field: 'output'})
+  assert.equal(at(JSON.stringify({status: 'completed', output: [search, {...fc, status: 'incomplete'}]})).code, 'FORMAT')
+})
+
 test('odd JSON values cannot stop or mislead the check', () => {
   for (const status of [{toString: 0}, ['queued'], null])
     assert.deepEqual([at(JSON.stringify({status, output: []})).verdict, at(JSON.stringify({status, output: []})).field], ['FAIL', 'status'])
@@ -209,5 +237,6 @@ test('the inspect command reports a location, never a value from the file', t =>
     assert.match(r.stderr, message)
   }
   assert.equal(run(':\0\ndata: {"error":{}}\n\n').status, 3)
+  assert.equal(run(':\0a\0\ndata: {"error":{}}\n\n').status, 3)
   assert.equal(run(Buffer.concat([Buffer.from(chat(open(0, 'a', 'search', '{}'))), Buffer.alloc(maxBytes, 32)]).subarray(0, maxBytes)).status, 1)
 })
