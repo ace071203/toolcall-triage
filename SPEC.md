@@ -1,6 +1,6 @@
 # Tool Call Triage · behavior contract
 
-**Version 0.1.0** · Public evidence formats `tct/1` and `tct/series-1`
+**Version 0.2.0** · Public evidence formats `tct/1` and `tct/series-1`
 
 A developer can answer one question in each run. Does an endpoint that handles a simple function also handle one more demanding request shape? The result is a comparison with a suggested place to look. Assigning blame to a library requires separate evidence.
 
@@ -32,8 +32,8 @@ Invalid input prints two lines to stderr and exits 2: `Cannot run.` with a fixed
 `inspect FILE` applies the wire rules of this document to one response body that the user saved. It needs no profile. It accepts any function name, any JSON object as arguments and any number of calls, because it does not know the request.
 
 - The file is a regular file of at most 1 MiB in strict UTF-8; a byte order mark is allowed. A body that starts with `{` or `[` is JSON, anything else must contain `data:` lines. The API is detected from the content. A readable body from neither API is invalid input, exit 2.
-- PASS (exit 0) means that no rule was broken. FAIL (exit 1) means a protocol or stream violation. REVIEW (exit 3) covers the signals in the `unknown` category and every case that depends on the unseen request: a `null` type or name in a Chat delta, a finish reason other than `tool_calls` after calls, more than one choice, and call types other than `function`.
-- A doubt about a `null` field or the finish reason does not end the check. A definite violation found later takes precedence.
+- PASS (exit 0) means that no rule was broken. FAIL (exit 1) means a protocol or stream violation. REVIEW (exit 3) covers the signals in the `unknown` category and every case that depends on the unseen request: a `null` type or name in a Chat delta, a finish reason other than `tool_calls` after calls, more than one choice, call types other than `function`, a background response that has not finished, and a function name in `response.function_call_arguments.done` that differs from the name of its call.
+- A doubt about a `null` field, a name, a custom tool call or the finish reason does not end the check. A definite violation found later takes precedence.
 - The location is the event number (from 1, `[DONE]` included), the line of the first `data:` line of that event and the field. A finding about a complete Chat call points to the event that opened the call. Locations that do not apply are left out.
 - The output contains the signal, positions, field names and fixed rules. It never contains a value, name, ID, text or path from the file. The text is for people and may change; the exit codes are stable. Nothing is saved, and the result is not `tct/1` evidence.
 
@@ -92,7 +92,7 @@ These labels name experiments. They do not establish that a specific client rele
 - In a Chat delta, `null` for `id` or `role` means the field was omitted, and so does an empty `id`. A call whose ID was only ever empty is still `MISSING_ID`. An empty `type`, `name` or `role` is `FORMAT`, because the pinned OpenAI Node or Vercel client rejects each of them.
 - A `null` `type` or `name` in a Chat delta is `FORMAT` in a probe. The OpenAI Node stream helper rejects both when the request declares a strict tool, as every probe does. It accepts them without a strict tool, so `inspect` answers REVIEW. Version 0.1.0 counted them as omitted. `OK` is still not a promise that every client accepts the stream.
 - By the end of a Chat stream each call needs the type `function`. An explicit role other than `assistant` is `FORMAT` in JSON and streams.
-- A Responses response ID may be omitted, as in reduced fixtures. If present it must be a nonempty string, or the signal is `FORMAT`. All lifecycle events that carry one must agree. If any output item was streamed, the final output lists exactly the streamed items; an extra or missing item is `STREAM_ORDER`. The empty-summary exception from T08 still applies.
+- A Responses response ID may be omitted, as in reduced fixtures. If present it must be a nonempty string, or the signal is `FORMAT`. Since 0.2.0 this also applies to a JSON body. All lifecycle events that carry one must agree. If any output item was streamed, the final output lists exactly the streamed items; an extra or missing item is `STREAM_ORDER`. The empty-summary exception from T08 still applies.
 - Header count is not limited separately from header bytes, so a late duplicate `Content-Type` cannot be hidden.
 - A reader that closes the output pipe early does not change the exit code and produces no message. Evidence files are read once, up to 8192 bytes.
 

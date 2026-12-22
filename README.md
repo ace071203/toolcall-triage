@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/assets/banner.svg" alt="Tool Call Triage: malformed on the wire, or lost in the client?" width="900"></p>
 
-**Check a local server's tool calls and compare how SDKs handle the same test responses.**
+**Check a local server's tool calls, find where a saved response broke, and compare how SDKs handle the same test responses.**
 
 An agent stops calling tools after an upgrade. The model looks fine, the server returns 200, and the SDK hands you an empty list. Use `inspect` to find the event and field that broke in a response you saved. Use `doctor` to probe a local server with synthetic requests. Use `clients` to browse a separate, recorded comparison of 15 fixed inputs across five SDK configurations. It does not send your live traffic to those SDKs.
 

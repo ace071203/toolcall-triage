@@ -134,8 +134,11 @@ function inspectFile(file: string): number {
   const bytes = readBounded(file, maxBytes, 'The response must be a regular file of at most 1 MiB.',
     'The response file could not be read. Check the path.')
   let text: string
-  try { text = new TextDecoder('utf-8', {fatal: true}).decode(bytes) }
-  catch { refuse('The file is not UTF-8. Save the response with curl -o FILE; > in Windows PowerShell changes the encoding.') }
+  try {
+    text = new TextDecoder('utf-8', {fatal: true}).decode(bytes)
+    // UTF-16 without a byte order mark decodes as text full of NUL characters.
+    if (text.includes('\0')) throw new Error()
+  } catch { refuse('The file is not UTF-8. Save the response with curl -o FILE; > in Windows PowerShell changes the encoding.') }
   const result = inspect(text)
   if (!result) refuse('The file holds neither a Chat Completions nor a Responses body. Save the response body only, as JSON or as the raw event stream.')
   process.stdout.write(terminalInspection(result, process.stdout.columns, process.stdout.isTTY ? paintStdout : undefined))

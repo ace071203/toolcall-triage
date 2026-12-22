@@ -1,5 +1,5 @@
 import { signals } from './signals.ts'
-import { check, type Finding } from './wire.ts'
+import { check, splitFrames, type Finding } from './wire.ts'
 
 export type Inspection = Finding & { verdict: 'PASS' | 'FAIL' | 'REVIEW', protocol?: string, stream: boolean }
 
@@ -10,7 +10,7 @@ function detect(docs: string[]): { responses?: boolean } | undefined {
     let d: Record<string, unknown>
     try { d = JSON.parse(doc) } catch { continue }
     if (d === null || typeof d !== 'object' || Array.isArray(d)) { foreign = true; continue }
-    if (d.object === 'response' || Array.isArray(d.output) ||
+    if (d.object === 'response' || (d.object === undefined && Array.isArray(d.output)) ||
         (typeof d.type === 'string' && /^(response\.|error$)/.test(d.type))) return { responses: true }
     if ('choices' in d) return { responses: false }
     if (!d.error) foreign = true
@@ -20,8 +20,13 @@ function detect(docs: string[]): { responses?: boolean } | undefined {
 
 export function inspect(body: string): Inspection | undefined {
   const text = body.replace(/^\uFEFF/, ''), stream = !/^\s*[{[]/.test(text)
-  const docs = stream ? text.split(/[\r\n]+/).filter(row => row.startsWith('data:')).map(row => row.slice(5)) : [text]
-  const found = docs.length ? detect(docs) : undefined
+  let docs = [text]
+  if (stream) {
+    if (!/^data:/m.test(text)) return
+    const { frames, open } = splitFrames(text)
+    docs = [...frames, ...open ? [open] : []].map(f => f.data)
+  }
+  const found = detect(docs)
   if (!found) return
   const { responses } = found
   const finding = check(text, responses === true, stream)

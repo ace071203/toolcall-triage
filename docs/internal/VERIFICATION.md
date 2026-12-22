@@ -134,7 +134,7 @@ An external review patch then tightened the text part lifecycle. Claude reviewed
 
 ## Inspect and null fields · 2026-12-22
 
-Written by Claude after an outside review of 0.1.0. Not reviewed by Codex. The new tests failed before the change.
+Written by Claude after an outside review of 0.1.0. The new tests failed before the change. The review of this work is recorded below.
 
 - **Validator unchanged except for the fix.** The previous and the new validator ran on 450,000 mutated bodies built from the demo scenarios and the T08 fixtures. They differed in 233 cases. In each one the new signal was `FORMAT` and the body contained a `null` type or name.
 - **Real responses.** All 176 recorded Ollama responses were passed to `inspect`. The 30 Responses streams that OpenAI Node rejects gave `STREAM_ORDER` at `summary_index`, the field that the earlier manual analysis had found. Complete calls gave PASS and answers without a call gave REVIEW.

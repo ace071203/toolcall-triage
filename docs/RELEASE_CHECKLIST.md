@@ -1,10 +1,10 @@
 # Release checklist
 
-For the first public release, `0.1.0`. A checked box was verified. An open box still needs the owner.
+For `0.2.0`, with the record of the first public release, `0.1.0`. A checked box was verified. An open box still needs the owner.
 
 ## Ready in the repository
 
-- [x] Version, changelog and [release notes](RELEASE_NOTES_0.1.0.md)
+- [x] Version, changelog and [release notes](RELEASE_NOTES_0.2.0.md). The [notes for 0.1.0](RELEASE_NOTES_0.1.0.md) stay as they were.
 - [x] Apache 2.0 license text and package metadata. The package has no runtime dependencies, so it redistributes no third-party code.
 - [x] Development dependencies carry MIT, ISC, Apache-2.0, BSD-3-Clause/AFL-2.1 or similar permissive licenses. They are not shipped.
 - [x] The real tarball installs offline into an empty project, and its commands match the checkout
@@ -17,6 +17,7 @@ For the first public release, `0.1.0`. A checked box was verified. An open box s
 
 - [x] Make the repository public. Approved and done on 2026-12-22, with the full Git history.
 - [x] Publish 0.1.0 to npm from the account `ace071203`. Approved on 2026-12-22. Trademarks were not checked.
+- [ ] Push `main`, tag `v0.2.0`, create the GitHub release and publish 0.2.0 to npm. Do them together: the README describes `inspect`, which 0.1.0 does not have.
 
 ## Repository settings
 
@@ -31,10 +32,10 @@ Set on 2026-12-22, when the repository became public.
 
 ## Release
 
-- [x] The date of 0.1.0 is set in the changelog.
+- [x] The date of 0.2.0 is set in the changelog. Correct it if the release happens on another day.
 - [ ] Run the manual workflow and read the result. It covers Linux without the Python clients. It has not run on GitHub yet and needs the owner's approval.
 
-For each version, run every command in [Verification](#verification) from a fresh clone. Tag that commit, then create the GitHub release from the [release notes](RELEASE_NOTES_0.1.0.md). Links in the notes point to the tag.
+For each version, run every command in [Verification](#verification) from a fresh clone. Tag that commit, then create the GitHub release from its release notes. Links in the notes point to the tag.
 
 ### npm
 

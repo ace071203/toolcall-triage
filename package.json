@@ -1,6 +1,6 @@
 {
   "name": "toolcall-triage",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "files": [
     "dist/cli.js",
     "dist/clients.js",
@@ -18,7 +18,7 @@
     "CHANGELOG.md"
   ],
   "type": "module",
-  "description": "Check a local server's tool calls and compare how SDKs handle the same test responses.",
+  "description": "Check a local server's tool calls, find where a saved response broke, and compare how SDKs handle the same test responses.",
   "license": "Apache-2.0",
   "keywords": [
     "tool-calling",

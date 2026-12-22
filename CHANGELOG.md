@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-22)
+
+Adds one command. Existing commands, evidence files and exit codes keep working; only the two fixes below change a result.
 
 ### Added
 
@@ -9,6 +11,7 @@
 ### Fixed
 
 - A Chat stream that sends `null` as the function name or type in a later event is now `FORMAT` in `doctor` instead of `OK`. The pinned OpenAI Node helper rejects it for the strict tool that the probe declares.
+- A Responses JSON body with an ID that is not a string is now `FORMAT`, as the specification already said and as streams already did.
 
 ### Documentation
 

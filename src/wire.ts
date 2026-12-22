@@ -5,7 +5,7 @@ export type Packet = { status: number, mime: string, body: string }
 type Obj = Record<string, unknown>
 type Frame = { data: string, line: number }
 // events: for Chat streams, the frame that opened each call.
-type Turn = { calls: Obj[], marker: boolean, finish?: unknown, doneOnly?: boolean, untyped?: boolean, events?: number[] }
+type Turn = { calls: Obj[], marker: boolean, finish?: unknown, doneOnly?: boolean, untyped?: boolean, custom?: boolean, events?: number[] }
 export type Finding = { code: Code, field?: string, rule?: string, unsure?: boolean,
   event?: number, line?: number, events?: number, calls?: number }
 // Where the check is now. Without a probe any tool is accepted, and the first
@@ -60,8 +60,14 @@ function chatCall(x: Obj, field: string): Obj {
 function onlyChoice(choices: unknown[]): Obj {
   if (choices.length > 1) stop('FORMAT', 'choices', 'Only responses with one choice are checked.', true)
   const choice = object(choices[0], 'choices[0]')
-  if (choice.index !== 0) stop('FORMAT', 'choices[0].index', 'The only choice must have index 0.')
+  if (choice.index !== 0) stop('FORMAT', 'choices[0].index', 'Only responses with one choice, at index 0, are checked.',
+    Number.isSafeInteger(choice.index) && Number(choice.index) > 0)
   return choice
+}
+
+function responseIdOf(id: unknown, field: string): string {
+  if (typeof id !== 'string' || !id) stop('FORMAT', field, 'The response ID must be a string that is not empty.')
+  return id
 }
 
 // A completed response can still contain an explicitly unfinished call.
@@ -70,16 +76,20 @@ function checkFinalCall(call: Obj, field: string) {
   if (call.status !== undefined && call.status !== 'completed') stop('FORMAT', field + '.status', 'The status of a finished call must be completed.')
 }
 
-function jsonTurn(responses: boolean, data: Obj): Turn {
+const unfinished = ['queued', 'in_progress', 'cancelled']
+function jsonTurn(responses: boolean, data: Obj, streamed = false): Turn {
   if (data.error || data.status === 'failed') stop('API_ERROR', data.error ? 'error' : 'status', 'The server reported an error instead of a result.')
   if (responses) {
     if (data.status === 'incomplete') stop('INCOMPLETE', 'status', 'The response says it is incomplete.')
-    if (data.status !== 'completed') stop('FORMAT', 'status', 'The status of a finished response must be completed.')
+    // A background response is legal before it completes. A finished stream is not.
+    if (data.status !== 'completed') stop('FORMAT', 'status', 'The status of a finished response must be completed.',
+      !streamed && unfinished.includes(String(data.status)))
+    if (data.id !== undefined) responseIdOf(data.id, 'id')
     const output = list(data.output, 'output').map((o, i) => object(o, 'output[' + i + ']'))
     const hasText = output.some((o, i) => o.type === 'message' &&
       list(o.content, 'output[' + i + '].content').some(part => marker(object(part, 'output[' + i + '].content').text)))
     output.forEach((o, i) => { if (o.type === 'function_call') checkFinalCall(o, 'output[' + i + ']') })
-    return { calls: output.filter(o => o.type === 'function_call'), marker: hasText }
+    return { calls: output.filter(o => o.type === 'function_call'), marker: hasText, custom: output.some(o => o.type === 'custom_tool_call') }
   }
   const choices = list(data.choices, 'choices')
   if (!choices.length) stop('FORMAT', 'choices', 'Expected one choice.')
@@ -94,12 +104,13 @@ function jsonTurn(responses: boolean, data: Obj): Turn {
 
 // A bounded response has already been decoded as UTF-8. Keep only dispatched
 // frames. Incomplete data at EOF must never become a successful event.
-function dataFrames(body: string, at: At) {
+export function splitFrames(body: string): { frames: Frame[], open?: Frame } {
+  const frames: Frame[] = []
   let lines: string[] = [], line = 0
   const rows = body.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n')
   for (const [i, row] of rows.slice(0, -1).entries()) {
     if (row === '') {
-      if (lines.length) at.frames.push({ data: lines.join('\n'), line })
+      if (lines.length) frames.push({ data: lines.join('\n'), line })
       lines = []
     } else if (row === 'data' || row.startsWith('data:')) {
       if (!lines.length) line = i + 1
@@ -107,8 +118,14 @@ function dataFrames(body: string, at: At) {
     }
   }
   const tail = rows.at(-1) ?? ''
-  if (lines.length || (tail && !tail.startsWith(':'))) {
-    at.frames.push({ data: '', line: lines.length ? line : rows.length })
+  return { frames, open: lines.length ? { data: lines.join('\n'), line } :
+    tail && !tail.startsWith(':') ? { data: tail.replace(/^data: ?/, ''), line: rows.length } : undefined }
+}
+function dataFrames(body: string, at: At) {
+  const { frames, open } = splitFrames(body)
+  at.frames = frames
+  if (open) {
+    frames.push(open)
     at.frame = at.frames.length - 1
     stop('END_MISSING', undefined, 'The body ends inside an event. A blank line must follow the last data line.')
   }
@@ -200,14 +217,14 @@ function responseStream(at: At): Turn {
     if (e.response !== undefined) {
       const {id} = object(e.response, 'response')
       if (id !== undefined) {
-        if (typeof id !== 'string' || !id) stop('FORMAT', 'response.id', 'The response ID must be a string that is not empty.')
+        responseIdOf(id, 'response.id')
         if (responseId !== undefined && responseId !== id) order('response.id', 'The response ID changed within one stream.')
         responseId = id
       }
     }
     if (kind === 'response.completed') {
       const summary = object(e.response, 'response')
-      final = jsonTurn(true, summary)
+      final = jsonTurn(true, summary, true)
       const output = list(summary.output, 'response.output')
       // Some backends send complete item snapshots but an empty output list.
       // Inspect those observed items only for diagnostics, never as a pass.
@@ -221,9 +238,10 @@ function responseStream(at: At): Turn {
         if (final.calls.length !== callCount || (items.size && output.length !== items.size))
           order('response.output', 'The final list and the streamed items differ in number.')
         for (const [i, part] of items) {
-          if (!part.done) order('response.output[' + i + ']', 'This item was opened but never finished.')
-          if (i >= output.length || !sameItem(part.item, object(output[i], 'response.output[' + i + ']')))
-            order('response.output[' + i + ']', 'The final item differs from the one that was streamed.')
+          // An index beyond the list is a value from the body. Do not print it.
+          const field = i < output.length ? 'response.output[' + i + ']' : 'response.output'
+          if (!part.done) order(field, 'An item was opened but never finished.')
+          if (i >= output.length || !sameItem(part.item, object(output[i], field))) order(field, 'The final item differs from the one that was streamed.')
         }
       }
       final.doneOnly = doneOnly > 0
@@ -256,7 +274,8 @@ function responseStream(at: At): Turn {
             // A snapshot is not a delta. Never append it to a nonempty prefix.
             expectedArgs = part.finalArgs ?? item.arguments
             doneOnly++
-          } else if (part.finalArgs === undefined) order('item', 'response.function_call_arguments.done is missing for this call.')
+          } else if (part.finalArgs === undefined) order('item', part.item.type === type
+            ? 'response.function_call_arguments.done is missing for this call.' : 'The finished item differs from the one that was streamed.')
         }
         if (!sameItem(part.item, item, expectedArgs)) order('item', 'The finished item differs from the one that was streamed.')
         part.item = item
@@ -273,6 +292,8 @@ function responseStream(at: At): Turn {
       } else {
         if (typeof e.arguments !== 'string') stop('ARG_TYPE', 'arguments', 'Arguments must be a string that contains JSON.')
         if (part.item.arguments !== '' && e.arguments !== part.item.arguments) order('arguments', 'The final arguments differ from the pieces that were streamed.')
+        // Clients ignore this copy of the name, so a probe does too.
+        if (!at.probe && e.name !== undefined && e.name !== part.item.name) doubt(at, 'STREAM_ORDER', 'name', 'This name differs from the name of the call.')
         part.finalArgs = e.arguments
       }
     } else if (/^response\.(content_part|reasoning_summary_part)\.(added|done)$/.test(kind) ||
@@ -328,6 +349,7 @@ function judge(at: At, responses: boolean, t: Turn) {
   at.frame = undefined
   if (!responses && t.finish !== 'tool_calls') doubt(at, 'FINISH', 'finish_reason',
     'A turn with calls normally ends with tool_calls. Some servers send stop when the request names one function.')
+  if (!p && t.custom) doubt(at, 'FORMAT', 'output', 'The response also holds a custom tool call. Only calls of type function are checked.')
   if (t.untyped) stop('FORMAT', 'tool_calls type', 'Every call needs the type function in one of its events.')
   if (t.doneOnly) stop('DONE_ONLY')
   if (p && JSON.stringify(colors.sort()) !== JSON.stringify(expectsPair(p) ? ['blue', 'green'] : ['blue'])) stop('UNEXPECTED')

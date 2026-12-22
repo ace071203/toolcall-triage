@@ -2,7 +2,7 @@
 
 **Checkpoint: 2026-12-22.** T01–T13 are complete, including the [live check](../LIVE_VALIDATION.md) in T04. Run `git status -sb` and `git log -3 --oneline` before editing. Follow [the maintainer workflow](../../AGENTS.md#maintainer-workflow) to verify the remote before pushing.
 
-**After 0.1.0:** 0.1.0 is on GitHub and npm. `inspect` and the `null` field fix are on `main` but not released; the package version is still 0.1.0. Whether to feed saved responses to installed SDKs depends on user interest, see the [roadmap](../../ROADMAP.md). Nothing here authorizes publishing. Counts in the T09 sections are historical; the latest are in the [verification record](VERIFICATION.md).
+**After 0.1.0:** 0.1.0 is on GitHub and npm. 0.2.0 adds `inspect` and the `null` field fix; the [release checklist](../RELEASE_CHECKLIST.md) says whether it is published. Whether to feed saved responses to installed SDKs depends on user interest, see the [roadmap](../../ROADMAP.md). Nothing here authorizes publishing. Counts in the T09 sections are historical; the latest are in the [verification record](VERIFICATION.md).
 
 ## What was built before the first release
 
@@ -33,7 +33,7 @@ The owner approved one download, `qwen3:1.7b`, on 2026-12-22. [Live validation](
 
 Run the [six local commands](../../CLAUDE.md#local-verification) before and after changes. Windows baseline: Node 24.19.0, npm 11.17.0, TypeScript 5.9.3 and Python 3.11.9. See [verification history](VERIFICATION.md) for earlier counts.
 
-| Check | Expected after `inspect` |
+| Check | Expected at 0.2.0 |
 |---|---|
 | Core | 130 tests: all pass on Linux; on Windows 129 pass and one Linux-only test is skipped |
 | Default demo | Intentional FAIL / FLAT_NAME, exit 0; `node src/cli.ts replay examples/namespace-flat/bundle.json` exits 1 |

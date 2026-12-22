@@ -94,8 +94,53 @@ test('a doubt never hides a definite failure later in the file', () => {
   assert.equal(at(chat(open(0, 'a'), doubtful, open(1, 'a', 'x', '{}'))).code, 'DUPLICATE_ID')
 })
 
+// Found by the independent review of 0.2.0.
+const fc = {type: 'function_call', id: 'i', call_id: 'c', name: 'search', arguments: '{}'}
+const completed = (output: object[], extra: object = {}) => ({type: 'response.completed', response: {status: 'completed', output, ...extra}})
+
+test('a position from the file is never printed as if it were our own', () => {
+  const body = sse([{type: 'response.output_item.added', output_index: 4111111111, item: {type: 'reasoning'}}, completed([{type: 'reasoning'}])])
+  assert.deepEqual(at(body), {verdict: 'FAIL', code: 'STREAM_ORDER', event: 2, line: 3, field: 'response.output'})
+  assert.doesNotMatch(JSON.stringify(inspect(body)), /4111111111/)
+  const inRange = sse([{type: 'response.output_item.added', output_index: 0, item: {type: 'reasoning'}}, completed([{type: 'reasoning'}])])
+  assert.equal(at(inRange).field, 'response.output[0]')
+})
+
+test('an event split over several data lines is read as one event', () => {
+  const split = (body: string) => body.replaceAll('data: {', 'data: {\ndata: ')
+  const whole = readFileSync('tests/fixtures/t08/control-responses.sse', 'utf8')
+  assert.deepEqual([inspect(split(whole))?.verdict, inspect(split(whole))?.protocol], ['PASS', 'Responses'])
+  assert.equal(inspect(split(chat(open(0, 'a'), more(0, '{}'))))?.verdict, 'PASS')
+  assert.equal(at('data: {"type":\ndata: "response.incomplete"}\n\n').code, 'INCOMPLETE')
+})
+
+test('legal features outside this check are REVIEW, not a server failure', () => {
+  const second = {choices: [{index: 1, delta: {}, finish_reason: null}]}
+  assert.deepEqual([at(sse([open(0, 'a'), second], 'data: [DONE]\n\n')).verdict, at(sse([open(0, 'a'), second], 'data: [DONE]\n\n')).event], ['REVIEW', 2])
+  for (const status of ['queued', 'in_progress', 'cancelled'])
+    assert.equal(at(JSON.stringify({id: 'r', object: 'response', background: true, status, output: []})).verdict, 'REVIEW', status)
+  assert.equal(at(JSON.stringify({object: 'response', status: 'odd', output: []})).verdict, 'FAIL')
+  assert.equal(at(sse([completed([], {status: 'queued'})])).verdict, 'FAIL')
+  const custom = {type: 'custom_tool_call', id: 'x', call_id: 'c', name: 'shell', input: 'x'}
+  assert.deepEqual([at(JSON.stringify({object: 'response', status: 'completed', output: [fc, custom]})).verdict], ['REVIEW'])
+})
+
+test('contradictions inside a Responses body do not pass', () => {
+  const stream = (name: string) => sse([
+    {type: 'response.output_item.added', output_index: 0, item: {...fc, arguments: ''}},
+    {type: 'response.function_call_arguments.delta', output_index: 0, item_id: 'i', delta: '{}'},
+    {type: 'response.function_call_arguments.done', output_index: 0, item_id: 'i', name, arguments: '{}'},
+    {type: 'response.output_item.done', output_index: 0, item: fc}, completed([fc])])
+  assert.equal(at(stream('search')).verdict, 'PASS')
+  assert.deepEqual([at(stream('other')).verdict, at(stream('other')).event, at(stream('other')).field], ['REVIEW', 3, 'name'])
+  assert.deepEqual([at(JSON.stringify({id: 7, status: 'completed', output: [fc]})).code, at(JSON.stringify({id: 7, status: 'completed', output: [fc]})).field], ['FORMAT', 'id'])
+  const changed = inspect(sse([{type: 'response.output_item.added', output_index: 0, item: {type: 'message', id: 'i'}},
+    {type: 'response.output_item.done', output_index: 0, item: fc}]))
+  assert.deepEqual([changed?.code, changed?.rule], ['STREAM_ORDER', 'The finished item differs from the one that was streamed.'])
+})
+
 test('inspect refuses input it cannot recognize', () => {
-  for (const body of ['', 'plain text', '{"schema":"tct/1"}', '[]', sse([{type: 'message_start'}])]) assert.equal(inspect(body), undefined, body)
+  for (const body of ['', 'plain text', '{"schema":"tct/1"}', '[]', '{"object":"list","output":[]}', sse([{type: 'message_start'}])]) assert.equal(inspect(body), undefined, body)
 })
 
 test('the inspect command reports a location, never a value from the file', t => {
@@ -121,6 +166,7 @@ test('the inspect command reports a location, never a value from the file', t =>
   const refused: [string | Buffer, RegExp, ...string[]][] = [
     [secret, /neither/],
     [Buffer.from('\uFEFF' + chat(named), 'utf16le'), /not UTF-8.*curl -o/],
+    [Buffer.from(chat(named), 'utf16le'), /not UTF-8/],
     [Buffer.alloc(maxBytes + 1, 32), /1 MiB/],
     [chat(named), /inspect prints text only/, '--json'],
     [chat(named), /--out works with/, '--out', join(dir, 'x')]
@@ -130,5 +176,5 @@ test('the inspect command reports a location, never a value from the file', t =>
     assert.deepEqual([r.status, r.stdout], [2, ''], String(message))
     assert.match(r.stderr, message)
   }
-  assert.equal(run(Buffer.concat([Buffer.from(chat(open(0, 'a', 'search', '{}'))), Buffer.alloc(maxBytes)]).subarray(0, maxBytes)).status, 1)
+  assert.equal(run(Buffer.concat([Buffer.from(chat(open(0, 'a', 'search', '{}'))), Buffer.alloc(maxBytes, 32)]).subarray(0, maxBytes)).status, 1)
 })
