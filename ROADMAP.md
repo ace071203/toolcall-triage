@@ -1,6 +1,6 @@
 # Roadmap
 
-No dates are promised. An item moves up when a reproducible report shows that it would have helped someone. The original 14-day plan is kept in [Korean](docs/internal/ROADMAP-2026-12.ko.md).
+No dates are promised. An item moves up when a reproducible report shows that it would have helped someone.
 
 ## Next
 

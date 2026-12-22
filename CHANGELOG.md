@@ -9,7 +9,6 @@
 - The lab output now names the wire signal of each input, separates malformed server output from client loss, summarizes each client and lists changes between two versions of one client.
 - `--version`, and a short view with a next step when the CLI runs in a terminal. `NO_COLOR` is respected.
 - Contribution, security, support and conduct guides, issue templates, a Korean user guide, a logo and a banner.
-
 - `doctor --timeout 1-600` sets the deadline per request. The default stays 15 seconds, and the terminal view explains a slow first answer.
 - [Live validation](docs/LIVE_VALIDATION.md) with one real local server and model.
 
@@ -18,7 +17,7 @@
 - The probe no longer tells the model that its tool is never executed. A real model declined to call it for that reason.
 - Each kind of invalid input now has its own message and fix. Exit codes are unchanged, and input is still never repeated.
 - An installed package prints `toolcall-triage` in help and issue drafts instead of the checkout command.
-- Public documentation is in English. Development records moved to [docs/internal](docs/internal/TASKS.md).
+- Public documentation is in English. Technical development records are in [docs/internal](docs/internal/TASKS.md); early planning notes were removed.
 
 ### Fixed
 

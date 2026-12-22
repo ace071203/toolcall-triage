@@ -25,7 +25,7 @@ function columns(names: string[]): string {
 }
 function help(): string {
   return `Tool Call Triage ${version()}
-Find out whether a tool call was malformed on the wire or lost by the client.
+Check a local server's tool calls and see how SDKs handled recorded cases.
 
 Usage
   ${command} demo CASE [--json] [--out NEW_DIR]

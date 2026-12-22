@@ -4,42 +4,56 @@ For the first public release, `0.1.0`. A checked box was verified on the release
 
 ## Ready in the repository
 
-- [x] Version, changelog and [release notes draft](RELEASE_NOTES_0.1.0.md)
+- [x] Version, changelog and [release notes](RELEASE_NOTES_0.1.0.md)
 - [x] Apache 2.0 license text and package metadata. The package has no runtime dependencies, so it redistributes no third-party code.
 - [x] Development dependencies carry MIT, ISC, Apache-2.0, BSD-3-Clause/AFL-2.1 or similar permissive licenses. They are not shipped.
 - [x] The real tarball installs offline into an empty project, and its commands match the checkout
 - [x] No credential patterns or personal paths in tracked files or Git history
+- [x] Internal planning notes removed. Technical records stay in [docs/internal](internal/HANDOFF.md).
 - [x] Contribution, support, security and conduct documents, and issue templates
 - [x] `"private": true` still blocks an accidental `npm publish`
 - [x] [Live check](LIVE_VALIDATION.md) with one local server and model
 
 ## Owner decisions
 
-- [ ] Approve making the repository public. Git history and [internal development records](internal/TASKS.md) become public with it.
-- [ ] Decide whether `docs/internal/` stays. Removing it later does not remove it from history.
+- [ ] Approve making the repository public. Git history becomes public with it, including planning notes that were later deleted and the co-author lines.
 - [ ] Confirm the name. The npm registry returned no package called `toolcall-triage` on 2026-12-22. That is not a reservation, and trademarks were not checked.
-- [ ] Choose who holds the npm package and the copyright line, if one is wanted
+- [ ] Decide whether and when to publish to npm, and who holds the package.
 
-## On release day
+## Right after the repository becomes public
 
-1. [ ] Make the repository public.
-2. [ ] Enable **Settings → Security → Private vulnerability reporting**. Confirm that the Security tab shows **Report a vulnerability**, then update [SECURITY.md](../SECURITY.md).
-3. [ ] Create the labels used by the templates: `bug`, `enhancement`, `compatibility`, `good first issue`.
-4. [ ] Set the description and topics below.
-5. [ ] Run the manual workflow once and read the result. It covers Linux without the Python clients. Check the billing terms first.
-6. [ ] Remove `"private": true`, and update `checks/pack.ts`, which asserts it.
-7. [ ] Run every command in [Verification](#verification) again from a fresh clone.
-8. [ ] Tag `v0.1.0`, publish to npm with two-factor authentication, and create the GitHub release.
-9. [ ] Install the published package in an empty folder and run `npx toolcall-triage demo namespace-flat`.
-10. [ ] Replace the preview note and the clone instructions in the README with the npm command.
+Do steps 1 to 3 before you share the link.
+
+1. [ ] **Private vulnerability reporting.** Enable it in the security section of the repository settings. Open the Security tab while signed out of the owner account, or ask someone else to, and confirm that **Report a vulnerability** is shown.
+2. [ ] **SECURITY.md.** Only after step 1 works, replace the first section with: "Open the **Security** tab and choose **Report a vulnerability**. Do not post details in a public issue. There is no guaranteed response time. Only the latest release receives fixes."
+3. [ ] **Secret scanning and push protection.** Confirm that both are on.
+4. [ ] **Branch rule for `main`.** Block force pushes and deletion.
+5. [ ] **Actions.** Keep the default token read-only and require approval for workflows from outside contributors. The only workflow starts by hand.
+6. [ ] **Labels.** Create `compatibility`. Check that `bug`, `enhancement` and `good first issue` exist. The issue forms use the first three.
+7. [ ] **Profile.** Set the description and topics below. Turn off the wiki and projects if you do not use them.
+8. [ ] **Rendering.** Check the README banner, the Korean guide and all three issue forms while signed out.
+9. [ ] **Dependabot alerts.** Turn them on for the development dependencies.
+
+## Release
+
+1. [ ] Run the manual workflow once and read the result. It covers Linux without the Python clients.
+2. [ ] Run every command in [Verification](#verification) again from a fresh clone.
+3. [ ] Set the date of 0.1.0 in the changelog.
+4. [ ] Tag `v0.1.0`, then create the GitHub release from the [release notes](RELEASE_NOTES_0.1.0.md). Their links work only once the tag exists.
+
+If you also publish to npm:
+
+1. [ ] Remove `"private": true`, and update `checks/pack.ts`, which asserts it.
+2. [ ] Publish with two-factor authentication. Then install the package in an empty folder and run `npx toolcall-triage demo namespace-flat`.
+3. [ ] Replace the preview note and the clone instructions in the README with the npm command.
 
 If something is wrong after publishing, deprecate the version and release a fix. Do not reuse a version number.
 
 ## Repository profile
 
-**Description:** Find out whether a tool call was malformed on the wire or lost by the client. Offline demos, a local endpoint check and a recorded SDK comparison.
+**Description:** Check a local LLM server's tool calls and compare how OpenAI, Pydantic AI and Vercel SDKs handle the same test responses. No runtime dependencies.
 
-**Topics:** `tool-calling` `function-calling` `openai-compatible` `llm` `sse` `debugging` `compatibility` `local-llm` `cli` `typescript`
+**Topics:** `tool-calling` `function-calling` `openai-compatible` `llm` `local-llm` `ollama` `llama-cpp` `sse` `streaming` `debugging` `compatibility` `cli` `typescript` `nodejs`
 
 ## Verification
 
@@ -68,7 +82,7 @@ The question is whether the tool helps someone find the failing side faster. Lis
 | Wrong verdicts | Bug reports with an edited body | A paired regression case, before any new feature |
 | Missing clients or versions | Compatibility reports | Order of the [roadmap](../ROADMAP.md) |
 
-Write down each report as confirmed, not reproduced or out of scope. Stars, downloads and page views say little about usefulness. If nobody reports anything in 30 days, that is a result too: improve how the project explains itself before adding clients. Longer review points are in the [original plan](internal/ROADMAP-2026-12.ko.md) (Korean).
+Write down each report as confirmed, not reproduced or out of scope. Stars, downloads and page views say little about usefulness. If nobody reports anything in 30 days, that is a result too: improve how the project explains itself before adding clients.
 
 ### Regular maintenance
 

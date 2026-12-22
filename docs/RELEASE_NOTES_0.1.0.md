@@ -1,16 +1,36 @@
-# Release notes: 0.1.0 (draft, not published)
+# Tool Call Triage 0.1.0
 
-Tool Call Triage helps you find out whether a missing or broken tool call was malformed on the wire or lost by the client.
+First public release. Tool Call Triage checks the tool calls of a local OpenAI-compatible server and shows how five pinned SDK setups handled the same test responses.
 
-**What you can do**
+## What you can do
 
-- See 16 broken and healthy responses offline with `demo`.
-- Compare a simple and a harder request on your own local server with `doctor`, and repeat it up to five times.
-- Save evidence without prompts, arguments or model names, and turn it into an issue draft with `report`.
-- Look up how five pinned SDK setups handled 15 identical responses with `clients`. No SDK or Python is needed.
+- **`demo`**: see 16 broken and healthy responses offline.
+- **`doctor`**: compare a simple and a harder request on your own `127.0.0.1` server, as JSON and as a stream. Repeat it up to five times, and allow slow models more time with `--timeout`.
+- **`report`** and **`replay`**: turn saved evidence into an issue draft, or recompute its verdict. Evidence leaves out prompts, arguments, model names and paths.
+- **`clients`**: read the recorded results of 15 inputs across OpenAI Node and Python, two versions of Pydantic AI, and the Vercel AI SDK. This does not send your own traffic to those SDKs.
 
-**One finding.** For a stream whose arguments arrive only at completion, Pydantic AI 2.54.0 returned two calls without arguments and 2.55.0 returned both intact. The OpenAI Node and Python helpers returned no calls when the server's final summary was empty, which is what that summary said. None of them raised an error.
+## Try it
 
-**Know the limits.** Fixtures are written by hand, and the matrix was recorded on Windows. One local server and one small model were [tested live](LIVE_VALIDATION.md); no full agent was run. Profiles named after agents are small experiments, and the project is not affiliated with any product it names.
+You need Node.js 24.12 or later. There is nothing to install.
 
-Requires Node.js 24.12 or later. No runtime dependencies.
+```sh
+git clone --branch v0.1.0 https://github.com/ace071203/toolcall-triage.git
+cd toolcall-triage
+node src/cli.ts demo namespace-flat
+```
+
+This demo shows a `FAIL` on purpose.
+
+## What we found while building it
+
+- **Same bytes, different result.** For a stream whose arguments arrive only at completion, Pydantic AI 2.54.0 returned two calls without arguments and 2.55.0 returned both intact. Neither raised an error.
+- **One live server.** With Ollama 0.40.22 and `qwen3:1.7b`, single and parallel calls passed on Chat Completions. Its Responses streams left out an event that OpenAI's Node helper requires, and no call was visible when the function was in a namespace. The cause of the second result is unresolved. Read the [full results](https://github.com/ace071203/toolcall-triage/blob/v0.1.0/docs/LIVE_VALIDATION.md).
+
+## Known limits
+
+- Only one server version and one small model were tested live. No full agent session was run, and macOS is untested.
+- The SDK matrix uses hand-written responses and was recorded on Windows.
+- Two requests are two model generations. A difference shows what happened, not which component caused it.
+- Profiles named after agents are small experiments. This project is not affiliated with any product it names.
+
+No runtime dependencies. Licensed under [Apache 2.0](https://github.com/ace071203/toolcall-triage/blob/v0.1.0/LICENSE). Before you post a bug report, read [how to remove private data](https://github.com/ace071203/toolcall-triage/blob/v0.1.0/CONTRIBUTING.md#report-a-problem).

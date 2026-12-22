@@ -18,7 +18,7 @@
     "CHANGELOG.md"
   ],
   "type": "module",
-  "description": "Find out whether a tool call was malformed on the wire or lost by the client.",
+  "description": "Check a local server's tool calls and compare how SDKs handle the same test responses.",
   "license": "Apache-2.0",
   "keywords": [
     "tool-calling",

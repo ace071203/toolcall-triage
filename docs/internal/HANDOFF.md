@@ -1,17 +1,17 @@
 # Developer handoff
 
-**Checkpoint: 2026-12-22.** T01–T13 are complete, including the [live check](../LIVE_VALIDATION.md) in T04. Run `git status -sb` and `git log -3 --oneline` before editing. Follow [the shared workflow](../../AGENTS.md#private-project-workflow) to verify the remote before pushing.
+**Checkpoint: 2026-12-22.** T01–T13 are complete, including the [live check](../LIVE_VALIDATION.md) in T04. Run `git status -sb` and `git log -3 --oneline` before editing. Follow [the maintainer workflow](../../AGENTS.md#maintainer-workflow) to verify the remote before pushing.
 
 **Next work:** the owner decisions and release-day steps in the [release checklist](../RELEASE_CHECKLIST.md). Nothing here authorizes publishing. Counts in the T09 sections are historical; the latest are in the [verification record](VERIFICATION.md).
 
-## What shipped in the private repository
+## What was built before the first release
 
 | Task | Verified scope | Reference |
 |---|---|---|
 | T01 | Added `doctor --runs 1..5`. One run keeps the original evidence; repeated runs classify stable and intermittent failures. Replay and report recompute the statistics. | `7266312` · [series](../../src/series.ts) |
 | T02 | Pinned a strict no-emit TypeScript check and a separate compiled package check. Hosted checks are manual. | `d74a23d` · [pack check](../../checks/pack.ts) |
 | T03 | Compared a pinned Codex request builder with the synthetic profile and tested an SDK event decoder. This did not launch Codex. | `3be1a35` · [source comparison](CODEX-COMPARISON.md) |
-| T04 | **Live run deferred.** Added loopback controls for variant rejection, then header, byte-limit, timeout and redirect regressions. | `7753d3d`, `9e29ce8` · [local procedure](LOCAL-CHECK.md) |
+| T04 | Added loopback controls for variant rejection, then header, byte-limit, timeout and redirect regressions. The live run followed on 2026-12-22. | `7753d3d`, `9e29ce8` · [local procedure](LOCAL-CHECK.md) |
 | T05 | Isolated an index collision across SSE events. Related reports already existed, so the contribution remains a local draft. | `edb568f` · [draft](INDEX-COLLISION-DRAFT.md) |
 | T06 | Added the `llama-cpp` profile and a duplicate-ID demo with parallel calls enabled. This is not live server certification. | `a367ba2` · [profiles](../../src/profiles.ts) |
 | T07 | Reserved output before requests, checked item identity and completion across stream boundaries, and tested the installed Windows command from a real offline tarball. | `6326dcc` · [regressions](../../tests/t07.test.ts) |
@@ -62,12 +62,3 @@ The owner redefined these phases on 2026-12-21. The earlier proposal (Vercel, La
 | T11 | Independent reviews by Claude and Codex, fixes and regression tests | [verification](VERIFICATION.md) |
 | T12 | Release candidate | [checklist](../RELEASE_CHECKLIST.md) |
 | T13 | Community files and contributor guides | [CONTRIBUTING](../../CONTRIBUTING.md) |
-
-### Working with two agents
-
-- Claude leads, decides and integrates. Codex implements bounded tasks and reviews independently. One agent owns a file at a time.
-- Delegate with model `gpt-6.3-astra` only. The checkout has an untracked `.codex/config.toml` that sets the model and `high` reasoning effort. Codex CLI 0.154.0 rejected the model with ChatGPT sign-in; 0.179.0 works.
-- Update Codex from PowerShell, not Git Bash: the installer needs Windows `tar`.
-- The plugin can report completion while the Codex thread is still editing. Confirm `task_complete` in the session log before touching the same files.
-- The Codex sandbox may be unable to read the Python environments. Run the full client suite outside it.
-- Keep the automatic review gate off.
